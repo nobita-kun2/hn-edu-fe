@@ -46,7 +46,6 @@ export function ProfilePage() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
-  const [avatarKey, setAvatarKey] = useState(0);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [fullName, setFullName] = useState("");
@@ -107,10 +106,7 @@ export function ProfilePage() {
     try {
       const updated = await profileService.uploadAvatar(file);
       setProfile(updated);
-      setAvatarKey((k) => k + 1);
-      // Cache-bust: the path itself doesn't change on re-upload, so append a
-      // marker to force the header's own UserAvatar instance to refetch too.
-      updateUser({ avatarUrl: updated.avatarUrl ? `${updated.avatarUrl}&t=${Date.now()}` : updated.avatarUrl });
+      updateUser({ avatarUrl: updated.avatarUrl });
       showToast("Đã cập nhật ảnh đại diện.");
     } finally {
       setIsUploadingAvatar(false);
@@ -185,7 +181,7 @@ export function ProfilePage() {
         <div className="profile-summary">
           <div className="profile-summary-identity">
             <div className="profile-summary-avatar">
-              <UserAvatar key={avatarKey} avatarUrl={profile.avatarUrl} fullName={profile.fullName} size={64} />
+              <UserAvatar avatarUrl={profile.avatarUrl} fullName={profile.fullName} size={64} />
               <button
                 type="button"
                 className="admin-btn admin-btn--neutral"

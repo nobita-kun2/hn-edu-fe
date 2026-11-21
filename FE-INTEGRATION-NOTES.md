@@ -61,7 +61,7 @@ Tài liệu tham chiếu API hiện tại cho Frontend ghép. Phản ánh đúng
 | POST | `/upload-avatar` | mọi role | `multipart/form-data`, field `file` (jpg/jpeg/png/gif/webp) — ảnh cũ bị thay thế |
 | GET | `/get-avatar?userId={userId}` | **public**, không cần token | — trả về binary ảnh, dùng trực tiếp làm `src` của `<img>` (không cần gắn `Authorization`) |
 
-`UserProfileResponse`: `{id, username, fullName, phone, role, status, avatarUrl, description}` — `avatarUrl` là `null` nếu chưa upload avatar, ngược lại là path tương đối (`/api/profile/get-avatar?userId={userId}`), ghép với base URL để hiển thị.
+`UserProfileResponse`: `{id, username, fullName, phone, role, status, avatarUrl, description}`. `avatarUrl` là `null` nếu chưa upload ảnh. Khi có ảnh, dùng trực tiếp đường dẫn trả về (`/api/profile/get-avatar?userId={userId}&v={version}`) với base URL của BE. Phiên bản đổi khi thay ảnh. URL có phiên bản hiện hành được cache 7 ngày trong trình duyệt. URL thiếu phiên bản hoặc có phiên bản cũ phải xác thực lại bằng ETag.
 
 
 ## 2.1. Danh sách giáo viên công khai (`/api/public/get-list-teacher`)
