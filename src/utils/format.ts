@@ -9,6 +9,12 @@ function pad(n: number): string {
 const DMY_RE = /^\d{2}\/\d{2}\/\d{4}$/;
 const DMY_DATETIME_RE = /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2}$/;
 
+/** Compare calendar values without interpreting them in the browser's time zone. */
+export function compareSchedules(a: { sessionDate: string; startTime: string; }, b: typeof a): number {
+  const key = (s: typeof a) => `${DMY_RE.test(s.sessionDate) ? toIsoDate(s.sessionDate) : s.sessionDate}T${s.startTime}`;
+  return key(a).localeCompare(key(b));
+}
+
 /** Formats a date-only value as dd/MM/yyyy. Accepts either ISO ("2026-09-15", e.g. from DatePicker) or the backend's own dd/MM/yyyy. */
 export function formatDate(dateOnly: string): string {
   if (DMY_RE.test(dateOnly)) return dateOnly;
@@ -34,7 +40,7 @@ export function toIsoDate(dmyDate: string): string {
 }
 
 /** Converts the backend's LocalDateTime wire format (dd/MM/yyyy HH:mm:ss) to an ISO date + "HH:mm" pair for DatePicker/TimePicker. */
-export function toIsoDateTime(dmyDateTime: string): { date: string; time: string } {
+export function toIsoDateTime(dmyDateTime: string): { date: string; time: string; } {
   const [datePart, timePart] = dmyDateTime.split(" ");
   return { date: toIsoDate(datePart), time: timePart.slice(0, 5) };
 }

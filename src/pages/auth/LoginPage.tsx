@@ -1,8 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { isAxiosError } from "axios";
+import { FormErrors } from "../../components/common/FormErrors";
+import { useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { authService } from "../../services/authService";
 import { useAuth } from "../../hooks/useAuth";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { BrandMark } from "../../components/common/BrandMark";
 import { ROLE_HOME_PATH } from "../../utils/constants";
 import "./LoginPage.css";
@@ -10,19 +11,29 @@ import "./LoginPage.css";
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
-  const registered = Boolean((location.state as { registered?: boolean } | null)?.registered);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const errorRef = useRef<HTMLDivElement>(null);
+  const { errors: fieldErrors, setError: setFieldError, clearError: clearFieldError, clearAll: clearFieldErrors, fieldProps, errorId, fieldId, revision } =
+    useFieldErrors();
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError(null);
+    clearFieldErrors();
+
+    let hasError = false;
+    if (!username.trim()) {
+      setFieldError("username", "Vui lòng nhập email.");
+      hasError = true;
+    }
+    if (!password) {
+      setFieldError("password", "Vui lòng nhập mật khẩu.");
+      hasError = true;
+    }
+    if (hasError) return;
+
     setIsSubmitting(true);
     try {
       const auth = await authService.login({ username, password });
@@ -34,13 +45,8 @@ export function LoginPage() {
         auth.refreshExpiresInMs
       );
       navigate(ROLE_HOME_PATH[auth.role] ?? "/", { replace: true });
-    } catch (err) {
-      const message = isAxiosError(err)
-        ? (err.response?.data as { message?: string } | undefined)?.message
-        : undefined;
-      setError(message ?? "Tên đăng nhập hoặc mật khẩu không đúng. Vui lòng thử lại.");
-      // Move focus to the error so keyboard/screen-reader users notice it immediately.
-      requestAnimationFrame(() => errorRef.current?.focus());
+    } catch {
+      // Error message is already surfaced globally by the API toast.
     } finally {
       setIsSubmitting(false);
     }
@@ -54,38 +60,41 @@ export function LoginPage() {
         <h1>Đăng nhập</h1>
         <p className="auth-subtitle">Đăng nhập để tiếp tục vào lớp học, Quiz và bảng điểm của bạn.</p>
 
-        {registered && (
-          <div className="auth-success" role="status">
-            Đăng ký thành công. Vui lòng đăng nhập.
-          </div>
-        )}
-
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form className="auth-form" onSubmit={handleSubmit} noValidate>
+          <FormErrors errors={fieldErrors} fieldId={fieldId} revision={revision} headingLevel={2} />
           <div className="auth-field">
-            <label htmlFor="login-username">Tên đăng nhập</label>
+            <label htmlFor="login-username">Email</label>
             <input
-              id="login-username"
+
               type="text"
               autoComplete="username"
-              placeholder="Tên đăng nhập"
+              placeholder="ban@email.com"
               value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-            />
+              {...fieldProps("username", "login-username")}
+              onChange={(e) => {
+                setUsername(e.target.value);
+                clearFieldError("username");
+              }}
+              required />
+
+            {fieldErrors.username && <p id={errorId("username")} className="field-error">{fieldErrors.username}</p>}
           </div>
 
           <div className="auth-field">
             <label htmlFor="login-password">Mật khẩu</label>
             <div className="auth-password-row">
               <input
-                id="login-password"
+
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="••••••••"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+                {...fieldProps("password", "login-password")}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  clearFieldError("password");
+                }}
+                required />
               <button
                 type="button"
                 className="auth-password-toggle"
@@ -116,18 +125,9 @@ export function LoginPage() {
                 )}
               </button>
             </div>
-          </div>
 
-          {error && (
-            <div className="auth-error" role="alert" tabIndex={-1} ref={errorRef}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 8V13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                <circle cx="12" cy="16.2" r="1" fill="currentColor" />
-              </svg>
-              <span>{error}</span>
-            </div>
-          )}
+            {fieldErrors.password && <p id={errorId("password")} className="field-error">{fieldErrors.password}</p>}
+          </div>
 
           <button className="auth-submit" type="submit" disabled={isSubmitting}>
             {isSubmitting && <span className="auth-spinner" aria-hidden="true" />}
@@ -136,7 +136,10 @@ export function LoginPage() {
         </form>
 
         <p className="auth-footer">
-          Chưa có tài khoản? <Link to="/register">Đăng ký ngay</Link>
+          <Link to="/forgot-password">Quên mật khẩu?</Link>
+        </p>
+        <p className="auth-footer">
+          Chưa có tài khoản? <Link to="/#enroll">Đăng ký ngay</Link>
         </p>
         <Link to="/" className="auth-back">
           ← Về trang chủ

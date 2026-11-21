@@ -125,6 +125,38 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.notification-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.notification-connection, .notification-feedback {
+  margin: 0;
+  padding: 8px 14px;
+  color: var(--color-ink-soft);
+  font-size: 12.5px;
+}
+
+.notification-feedback p { margin: 0; }
+.notification-more { flex: none; border-top: 1px solid var(--color-border); }
+.notification-mark-all { min-height: 44px; }
+.notification-item:focus-visible, .notification-mark-all:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+.notification-item:disabled, .notification-mark-all:disabled { opacity: .6; cursor: wait; }
+
+@media (max-width: 480px) {
+  .notification-panel { position: fixed; top: 70px; left: 12px; right: 12px; width: auto; max-height: min(480px, 75dvh); }
 }
 
 .notification-item-title {

@@ -1,12 +1,14 @@
+import { DataTable } from "../../components/common/DataTable";
+import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { isAxiosError } from "axios";
+import { Link, useNavigate } from "react-router-dom";
 import { scheduleService } from "../../services/scheduleService";
 import { DatePicker } from "../../components/common/DatePicker";
 import { TimePicker } from "../../components/common/TimePicker";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
 import type { Schedule, SchedulePayload } from "../../types/class.types";
 import { formatDate, formatTime, toIsoDate } from "../../utils/format";
 
@@ -26,29 +28,21 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
   REJECTED: "status-badge--danger",
 };
 
-function getErrorMessage(err: unknown, fallback: string): string {
-  return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
-    : fallback;
-}
-
 export function ScheduleManagementPage() {
+  const navigate = useNavigate();
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [pendingRequests, setPendingRequests] = useState<Schedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState({ sessionDate: "", startTime: "", endTime: "", note: "" });
-  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formFieldErrors = useFieldErrors();
 
   const loadData = useCallback(async () => {
-    setLoadError(null);
     try {
       const [upcoming, pending] = await Promise.all([
         scheduleService.getUpcoming(),
@@ -56,8 +50,6 @@ export function ScheduleManagementPage() {
       ]);
       setSchedules(upcoming);
       setPendingRequests(pending);
-    } catch (err) {
-      setLoadError(getErrorMessage(err, "Không tải được lịch dạy. Vui lòng thử lại."));
     } finally {
       setIsLoading(false);
     }
@@ -75,13 +67,29 @@ export function ScheduleManagementPage() {
       endTime: formatTime(schedule.endTime),
       note: schedule.note ?? "",
     });
-    setFormError(null);
+    formFieldErrors.clearAll();
   }
 
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!editingId) return;
-    setFormError(null);
+    formFieldErrors.clearAll();
+
+    let hasError = false;
+    if (!form.sessionDate) {
+      formFieldErrors.setError("sessionDate", "Vui lòng chọn ngày học.");
+      hasError = true;
+    }
+    if (!form.startTime) {
+      formFieldErrors.setError("startTime", "Vui lòng chọn giờ bắt đầu.");
+      hasError = true;
+    }
+    if (!form.endTime) {
+      formFieldErrors.setError("endTime", "Vui lòng chọn giờ kết thúc.");
+      hasError = true;
+    }
+    if (hasError) return;
+
     setIsSubmitting(true);
 
     const payload: SchedulePayload = {
@@ -96,8 +104,6 @@ export function ScheduleManagementPage() {
       setEditingId(null);
       await loadData();
       showToast("Đã dời lịch dạy.");
-    } catch (err) {
-      setFormError(getErrorMessage(err, "Dời lịch thất bại. Vui lòng thử lại."));
     } finally {
       setIsSubmitting(false);
     }
@@ -110,42 +116,33 @@ export function ScheduleManagementPage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.cancel(scheduleId);
       await loadData();
       showToast("Đã huỷ lịch dạy.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Huỷ lịch thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
   }
 
   async function handleComplete(scheduleId: number) {
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.complete(scheduleId);
       await loadData();
       showToast("Đã đánh dấu buổi học hoàn thành.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Đánh dấu hoàn thành thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
   }
 
   async function handleApprove(scheduleId: number) {
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.approve(scheduleId);
       await loadData();
       showToast("Đã duyệt lịch dạy.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Duyệt lịch dạy thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
@@ -158,14 +155,11 @@ export function ScheduleManagementPage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.reject(scheduleId);
       await loadData();
       showToast("Đã từ chối lịch dạy.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Từ chối lịch dạy thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
@@ -188,48 +182,53 @@ export function ScheduleManagementPage() {
         <Link to="/admin/classes">Quản lý Lớp học</Link> rồi chọn "Xem lịch".
       </p>
 
-      {loadError && (
-        <div className="form-error" role="alert">
-          {loadError}
-        </div>
-      )}
-      {actionError && (
-        <div className="form-error" role="alert">
-          {actionError}
-        </div>
-      )}
-
       {editingId && (
         <section className="admin-card">
           <h2>Dời lịch dạy</h2>
-          <form className="admin-form" onSubmit={handleFormSubmit}>
+          <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
+            <FormErrors {...formFieldErrors} />
             <div className="admin-form-grid">
               <div className="admin-field">
                 <label htmlFor="resched-date">Ngày học</label>
                 <DatePicker
-                  id="resched-date"
+
                   value={form.sessionDate}
-                  onChange={(v) => setForm((f) => ({ ...f, sessionDate: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.sessionDate)} {...formFieldErrors.fieldProps("sessionDate", "resched-date")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, sessionDate: v }));
+                    formFieldErrors.clearError("sessionDate");
+                  }}
                 />
+
+                {formFieldErrors.errors.sessionDate && <p id={formFieldErrors.errorId("sessionDate")} className="field-error">{formFieldErrors.errors.sessionDate}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="resched-start">Giờ bắt đầu</label>
                 <TimePicker
-                  id="resched-start"
+
                   value={form.startTime}
-                  onChange={(v) => setForm((f) => ({ ...f, startTime: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.startTime)} {...formFieldErrors.fieldProps("startTime", "resched-start")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, startTime: v }));
+                    formFieldErrors.clearError("startTime");
+                  }}
                 />
+
+                {formFieldErrors.errors.startTime && <p id={formFieldErrors.errorId("startTime")} className="field-error">{formFieldErrors.errors.startTime}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="resched-end">Giờ kết thúc</label>
                 <TimePicker
-                  id="resched-end"
+
                   value={form.endTime}
-                  onChange={(v) => setForm((f) => ({ ...f, endTime: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.endTime)} {...formFieldErrors.fieldProps("endTime", "resched-end")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, endTime: v }));
+                    formFieldErrors.clearError("endTime");
+                  }}
                 />
+
+                {formFieldErrors.errors.endTime && <p id={formFieldErrors.errorId("endTime")} className="field-error">{formFieldErrors.errors.endTime}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="resched-note">Ghi chú</label>
@@ -241,12 +240,6 @@ export function ScheduleManagementPage() {
                 />
               </div>
             </div>
-
-            {formError && (
-              <div className="form-error" role="alert">
-                {formError}
-              </div>
-            )}
 
             <div className="admin-form-actions">
               <button className="admin-btn admin-btn--primary" type="submit" disabled={isSubmitting}>
@@ -266,28 +259,33 @@ export function ScheduleManagementPage() {
           <p className="admin-hint">Không có yêu cầu xếp lịch nào đang chờ duyệt.</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption={<>Lịch dạy chờ duyệt ({pendingRequests.length})</>}>
+              <colgroup>
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "26%" }} />
+                <col style={{ width: "22%" }} />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>Lớp</th>
-                  <th>Ngày học</th>
-                  <th>Giờ học</th>
-                  <th>Ghi chú</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Lớp</th>
+                  <th scope="col">Ngày học</th>
+                  <th scope="col">Giờ học</th>
+                  <th scope="col">Ghi chú</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {pendingRequests.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <Link to={`/admin/classes/${s.classId}`}>{s.className ?? `Lớp #${s.classId}`}</Link>
-                    </td>
+                  <tr key={s.id} onClick={() => navigate(`/admin/classes/${s.classId}`)}>
+                    <td>{s.className ?? `Lớp #${s.classId}`}</td>
                     <td>{formatDate(s.sessionDate)}</td>
                     <td className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>
                     <td>{s.note || "—"}</td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       <div className="admin-actions">
                         <button
                           type="button"
@@ -310,7 +308,7 @@ export function ScheduleManagementPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>
@@ -321,22 +319,27 @@ export function ScheduleManagementPage() {
           <p className="admin-hint">Không có buổi dạy nào sắp tới.</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption={<>Lịch dạy sắp tới ({schedules.length})</>}>
+              <colgroup>
+                <col style={{ width: "20%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "16%" }} />
+                <col style={{ width: "26%" }} />
+                <col style={{ width: "22%" }} />
+              </colgroup>
               <thead>
                 <tr>
-                  <th>Lớp</th>
-                  <th>Ngày học</th>
-                  <th>Giờ học</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Lớp</th>
+                  <th scope="col">Ngày học</th>
+                  <th scope="col">Giờ học</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {schedules.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <Link to={`/admin/classes/${s.classId}`}>{s.className ?? `Lớp #${s.classId}`}</Link>
-                    </td>
+                  <tr key={s.id} onClick={() => navigate(`/admin/classes/${s.classId}`)}>
+                    <td>{s.className ?? `Lớp #${s.classId}`}</td>
                     <td>{formatDate(s.sessionDate)}</td>
                     <td className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
@@ -349,7 +352,7 @@ export function ScheduleManagementPage() {
                         {STATUS_LABEL[s.status]}
                       </span>
                     </td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       {s.status === "SCHEDULED" && (
                         <div className="admin-actions">
                           <button
@@ -382,7 +385,7 @@ export function ScheduleManagementPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>

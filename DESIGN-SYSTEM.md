@@ -42,8 +42,8 @@ Quy tắc màu dùng chung cho **toàn bộ 19 màn hình** (Auth, Admin, Gia s�
 | Token | Light | Dark | Ý nghĩa | Áp dụng vào entity thực tế |
 |---|---|---|---|---|
 | `--color-success` | `#0E9F6E` | `#34D399` | Hoàn thành / hợp lệ | `schedules.status = COMPLETED`, `payments.status = PAID`, gia sư đã được duyệt |
-| `--color-warning` | `#D97706` | `#FBBF24` | Cần chú ý / chờ xử lý | `payments.status = PARTIAL`, gia sư chờ duyệt, lịch sắp đến hạn |
-| `--color-danger` | `#DC2626` | `#F87171` | Lỗi / chặn | `schedules.status = CANCELLED`, `payments.status = UNPAID`, gia sư bị khoá |
+| `--color-warning` | `#D97706` | `#FBBF24` | Cần chú ý / chờ xử lý | `payments.status = PENDING`, yêu cầu đăng ký chờ duyệt, lịch sắp đến hạn |
+| `--color-danger` | `#DC2626` | `#F87171` | Lỗi / chặn | `schedules.status = CANCELLED`, `payments.status = OVERDUE`, tài khoản bị khoá |
 | `--color-info` | `#2563EB` | `#60A5FA` | Thông tin / trung lập | `schedules.status = SCHEDULED`, thông báo hệ thống |
 
 **Quy ước riêng cho Quiz** (3 category cố định, mỗi loại một hue để quét mắt nhanh trong bảng thống kê):
@@ -57,7 +57,7 @@ Quy tắc màu dùng chung cho **toàn bộ 19 màn hình** (Auth, Admin, Gia s�
 |---|---|---|
 | Display (heading lớn, hero) | `Baloo 2` | **Chỉ dùng ở Landing/marketing** — không dùng trong bảng dữ liệu vì quá "playful" cho màn hình tác vụ |
 | Heading + Body (app screens) | `Manrope` | Toàn bộ Admin/Gia sư/Học viên — heading và body dùng chung 1 family, khác trọng số (700 cho heading, 400/500 cho body) |
-| Số liệu (điểm, tiền, ngày, giờ) | `JetBrains Mono` + `font-variant-numeric: tabular-nums` | Bảng lương, bảng điểm Quiz, công nợ — để số thẳng cột |
+| Số liệu (điểm, tiền, ngày, giờ) | `JetBrains Mono` + `font-variant-numeric: tabular-nums` | Bảng học phí, bảng điểm Quiz, công nợ — để số thẳng cột |
 
 ## 6. Hiệu ứng theo loại màn hình
 

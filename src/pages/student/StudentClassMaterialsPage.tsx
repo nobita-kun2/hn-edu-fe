@@ -1,9 +1,11 @@
+import { DataTable } from "../../components/common/DataTable";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { DocumentList } from "../../components/common/DocumentList";
 import { Modal } from "../../components/common/Modal";
+import { BackButton } from "../../components/common/BackButton";
 import { classService } from "../../services/classService";
 import { scheduleService } from "../../services/scheduleService";
 import type { ClassEntity, Schedule, ScheduleStatus } from "../../types/class.types";
@@ -27,12 +29,12 @@ const STATUS_BADGE_CLASS: Record<ScheduleStatus, string> = {
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
+    ? ((err.response?.data as { message?: string; } | undefined)?.message ?? fallback)
     : fallback;
 }
 
 export function StudentClassMaterialsPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string; }>();
   const classId = Number(id);
 
   const [cls, setCls] = useState<ClassEntity | null>(null);
@@ -73,6 +75,7 @@ export function StudentClassMaterialsPage() {
   if (loadError || !cls) {
     return (
       <div className="admin-page">
+        <BackButton />
         <h1>Học liệu</h1>
         <div className="form-error" role="alert">
           {loadError ?? "Không tìm thấy lớp học."}
@@ -85,7 +88,7 @@ export function StudentClassMaterialsPage() {
     <div className="admin-page">
       <div className="admin-page-header">
         <div>
-          <Link to="/student/classes">← Lớp học của tôi</Link>
+          <BackButton />
           <h1>Học liệu — {cls.name}</h1>
         </div>
       </div>
@@ -101,13 +104,13 @@ export function StudentClassMaterialsPage() {
           <p className="admin-hint">Lớp học chưa có buổi dạy nào được xếp lịch.</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table" caption={<>Học liệu theo buổi học ({schedules.length})</>}>
               <thead>
                 <tr>
-                  <th>Ngày học</th>
-                  <th>Giờ học</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Ngày học</th>
+                  <th scope="col">Giờ học</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -137,7 +140,7 @@ export function StudentClassMaterialsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>

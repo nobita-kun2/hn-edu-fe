@@ -15,36 +15,44 @@ function toRequestPayload(payload: QuizPayload) {
 
 export const quizService = {
   getQuizzesByClass: (classId: number) =>
-    api.get<ApiResponse<Quiz[]>>(`/classes/${classId}/quizzes`).then((res) => res.data.result),
+    api.get<ApiResponse<Quiz[]>>(`/quizzes/get-list-class-quiz?classId=${classId}`).then((res) => res.data.result),
+
+  getQuizzesByCourse: (courseId: number) =>
+    api.get<ApiResponse<Quiz[]>>(`/quizzes/get-list-course-quiz?courseId=${courseId}`).then((res) => res.data.result),
 
   getQuizById: (id: number) =>
-    api.get<ApiResponse<Quiz>>(`/quizzes/${id}`).then((res) => res.data.result),
+    api.get<ApiResponse<Quiz>>(`/quizzes/get-quiz?quizId=${id}`).then((res) => res.data.result),
 
   createQuiz: (classId: number, payload: QuizPayload) =>
     api
-      .post<ApiResponse<Quiz>>(`/classes/${classId}/quizzes`, toRequestPayload(payload))
+      .post<ApiResponse<Quiz>>(`/quizzes/create-class-quiz?classId=${classId}`, toRequestPayload(payload))
+      .then((res) => res.data.result),
+
+  createQuizForCourse: (courseId: number, payload: QuizPayload) =>
+    api
+      .post<ApiResponse<Quiz>>(`/quizzes/create-course-quiz?courseId=${courseId}`, toRequestPayload(payload))
       .then((res) => res.data.result),
 
   updateQuiz: (id: number, payload: QuizPayload) =>
     api
-      .put<ApiResponse<Quiz>>(`/quizzes/${id}`, toRequestPayload(payload))
+      .put<ApiResponse<Quiz>>(`/quizzes/update-quiz?quizId=${id}`, toRequestPayload(payload))
       .then((res) => res.data.result),
 
-  deleteQuiz: (id: number) => api.delete<ApiResponse<void>>(`/quizzes/${id}`).then((res) => res.data),
+  deleteQuiz: (id: number) => api.delete<ApiResponse<void>>(`/quizzes/delete-quiz?quizId=${id}`).then((res) => res.data),
 
   submit: (id: number, answers: QuizAnswerPayload[]) =>
     api
-      .post<ApiResponse<QuizSubmission>>(`/quizzes/${id}/submit`, { answers })
+      .post<ApiResponse<QuizSubmission>>(`/quizzes/submit-quiz?quizId=${id}`, { answers })
       .then((res) => res.data.result),
 
   getSubmissions: (id: number) =>
     api
-      .get<ApiResponse<QuizSubmission[]>>(`/quizzes/${id}/submissions`)
+      .get<ApiResponse<QuizSubmission[]>>(`/quizzes/get-list-submission?quizId=${id}`)
       .then((res) => res.data.result),
 
   getMySubmission: (id: number) =>
     api
-      .get<ApiResponse<QuizSubmission>>(`/quizzes/${id}/submissions/me`)
+      .get<ApiResponse<QuizSubmission>>(`/quizzes/get-my-submission?quizId=${id}`)
       .then((res) => res.data.result)
       .catch((err) => {
         if (err?.response?.status === 404) return null;
@@ -53,6 +61,6 @@ export const quizService = {
 
   getStatistics: (id: number) =>
     api
-      .get<ApiResponse<QuestionStat[]>>(`/quizzes/${id}/statistics`)
+      .get<ApiResponse<QuestionStat[]>>(`/quizzes/get-quiz-statistics?quizId=${id}`)
       .then((res) => res.data.result),
 };

@@ -77,6 +77,11 @@
   outline-offset: 1px;
 }
 
+.auth-field input[aria-invalid="true"],
+.auth-field select[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
 .auth-password-row {
   position: relative;
   display: flex;
@@ -108,15 +113,6 @@
   color: var(--color-ink);
 }
 
-.auth-success {
-  margin-bottom: 20px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--color-success) 12%, transparent);
-  color: var(--color-success);
-  font-size: 13.5px;
-  line-height: 1.4;
-}
 
 .auth-error {
   display: flex;

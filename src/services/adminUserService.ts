@@ -1,32 +1,35 @@
 import { api } from "./api";
-import type { AdminUserResponse, ApiResponse } from "../types/user.types";
+import type { AdminUserResponse, ApiResponse, UserRole } from "../types/user.types";
+
+export interface TeacherHomepageSettings {
+  userId: number;
+  visibleOnHomepage: boolean;
+  displayOrder: number;
+  introductionVideoUrl: string | null;
+  description: string | null;
+}
 
 export const adminUserService = {
-  getUsers: () =>
-    api.get<ApiResponse<AdminUserResponse[]>>("/admin/users").then((res) => res.data.result),
-
-  getPendingTutors: () =>
-    api
-      .get<ApiResponse<AdminUserResponse[]>>("/admin/users/pending-tutors")
+  getTeacherHomepageSettings: () =>
+    api.get<ApiResponse<TeacherHomepageSettings[]>>("/admin/users/get-list-teacher-homepage-settings")
       .then((res) => res.data.result),
 
-  approve: (id: number) =>
-    api
-      .post<ApiResponse<AdminUserResponse>>(`/admin/users/${id}/approve`)
+  updateTeacherHomepageSettings: ({ userId, ...settings }: TeacherHomepageSettings) =>
+    api.put<ApiResponse<TeacherHomepageSettings>>("/admin/users/update-teacher-homepage-settings", settings, { params: { userId } })
       .then((res) => res.data.result),
 
-  reject: (id: number) =>
+  getUsers: (role?: UserRole) =>
     api
-      .post<ApiResponse<AdminUserResponse>>(`/admin/users/${id}/reject`)
+      .get<ApiResponse<AdminUserResponse[]>>("/admin/users/get-list-user", { params: role ? { role } : undefined })
       .then((res) => res.data.result),
 
   lock: (id: number) =>
     api
-      .post<ApiResponse<AdminUserResponse>>(`/admin/users/${id}/lock`)
+      .post<ApiResponse<AdminUserResponse>>(`/admin/users/lock-user?userId=${id}`)
       .then((res) => res.data.result),
 
   unlock: (id: number) =>
     api
-      .post<ApiResponse<AdminUserResponse>>(`/admin/users/${id}/unlock`)
+      .post<ApiResponse<AdminUserResponse>>(`/admin/users/unlock-user?userId=${id}`)
       .then((res) => res.data.result),
 };

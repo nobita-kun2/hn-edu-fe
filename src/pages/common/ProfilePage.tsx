@@ -1,14 +1,19 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { FormErrors } from "../../components/common/FormErrors";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { BackButton } from "../../components/common/BackButton";
+import { UserAvatar } from "../../components/common/UserAvatar";
+import { useToast } from "../../hooks/useToast";
 import { profileService } from "../../services/profileService";
 import { useAuth } from "../../hooks/useAuth";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
 import type { UserProfileResponse, UserStatus } from "../../types/user.types";
 import "./ProfilePage.css";
 
 const ROLE_LABEL: Record<string, string> = {
   ADMIN: "Admin",
-  TUTOR: "Gia sư",
+  TEACHER: "Giáo viên",
   STUDENT: "Học viên",
 };
 
@@ -28,29 +33,35 @@ const STATUS_CLASS: Record<UserStatus, string> = {
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
+    ? ((err.response?.data as { message?: string; } | undefined)?.message ?? fallback)
     : fallback;
 }
 
 export function ProfilePage() {
   const { updateUser } = useAuth();
+  const { showToast } = useToast();
 
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarKey, setAvatarKey] = useState(0);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const profileFieldErrors = useFieldErrors();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
   const [isSavingPassword, setIsSavingPassword] = useState(false);
+  const passwordFieldErrors = useFieldErrors();
 
   useEffect(() => {
     profileService
@@ -59,6 +70,7 @@ export function ProfilePage() {
         setProfile(data);
         setFullName(data.fullName);
         setPhone(data.phone ?? "");
+        setDescription(data.description ?? "");
       })
       .catch((err) => setLoadError(getErrorMessage(err, "Không tải được hồ sơ. Vui lòng thử lại.")))
       .finally(() => setIsLoading(false));
@@ -66,30 +78,70 @@ export function ProfilePage() {
 
   async function handleProfileSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setProfileError(null);
     setProfileSuccess(null);
+    profileFieldErrors.clearAll();
+
+    if (!fullName.trim()) {
+      profileFieldErrors.setError("fullName", "Vui lòng nhập họ và tên.");
+      return;
+    }
+
     setIsSavingProfile(true);
     try {
-      const updated = await profileService.updateProfile({ fullName, phone });
+      const updated = await profileService.updateProfile({
+        fullName, phone, ...(profile?.role === "TEACHER" ? {} : { description }),
+      });
       setProfile(updated);
       updateUser({ fullName: updated.fullName });
       setProfileSuccess("Cập nhật hồ sơ thành công.");
-    } catch (err) {
-      setProfileError(getErrorMessage(err, "Cập nhật hồ sơ thất bại. Vui lòng thử lại."));
     } finally {
       setIsSavingProfile(false);
     }
   }
 
+  async function handleAvatarChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIsUploadingAvatar(true);
+    try {
+      const updated = await profileService.uploadAvatar(file);
+      setProfile(updated);
+      setAvatarKey((k) => k + 1);
+      // Cache-bust: the path itself doesn't change on re-upload, so append a
+      // marker to force the header's own UserAvatar instance to refetch too.
+      updateUser({ avatarUrl: updated.avatarUrl ? `${updated.avatarUrl}&t=${Date.now()}` : updated.avatarUrl });
+      showToast("Đã cập nhật ảnh đại diện.");
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  }
+
   async function handlePasswordSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setPasswordError(null);
     setPasswordSuccess(null);
+    passwordFieldErrors.clearAll();
 
-    if (newPassword !== confirmPassword) {
-      setPasswordError("Mật khẩu mới nhập lại không khớp.");
-      return;
+    let hasError = false;
+    if (!currentPassword) {
+      passwordFieldErrors.setError("currentPassword", "Vui lòng nhập mật khẩu hiện tại.");
+      hasError = true;
     }
+    if (!newPassword) {
+      passwordFieldErrors.setError("newPassword", "Vui lòng nhập mật khẩu mới.");
+      hasError = true;
+    } else if (newPassword.length < 6) {
+      passwordFieldErrors.setError("newPassword", "Mật khẩu mới phải có ít nhất 6 ký tự.");
+      hasError = true;
+    }
+    if (!confirmPassword) {
+      passwordFieldErrors.setError("confirmPassword", "Vui lòng nhập lại mật khẩu mới.");
+      hasError = true;
+    } else if (newPassword !== confirmPassword) {
+      passwordFieldErrors.setError("confirmPassword", "Mật khẩu mới nhập lại không khớp.");
+      hasError = true;
+    }
+    if (hasError) return;
 
     setIsSavingPassword(true);
     try {
@@ -98,8 +150,6 @@ export function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch (err) {
-      setPasswordError(getErrorMessage(err, "Đổi mật khẩu thất bại. Vui lòng kiểm tra lại mật khẩu hiện tại."));
     } finally {
       setIsSavingPassword(false);
     }
@@ -117,6 +167,7 @@ export function ProfilePage() {
   if (loadError || !profile) {
     return (
       <div className="profile-page">
+        <BackButton />
         <h1>Hồ sơ cá nhân</h1>
         <div className="form-error" role="alert">
           {loadError ?? "Không tải được hồ sơ."}
@@ -127,14 +178,35 @@ export function ProfilePage() {
 
   return (
     <div className="profile-page">
+      <BackButton />
       <h1>Hồ sơ cá nhân</h1>
 
       <section className="profile-card">
         <div className="profile-summary">
-          <div>
-            <div className="profile-summary-name">{profile.fullName}</div>
-            <div className="profile-summary-meta">
-              @{profile.username} · {ROLE_LABEL[profile.role] ?? profile.role}
+          <div className="profile-summary-identity">
+            <div className="profile-summary-avatar">
+              <UserAvatar key={avatarKey} avatarUrl={profile.avatarUrl} fullName={profile.fullName} size={64} />
+              <button
+                type="button"
+                className="admin-btn admin-btn--neutral"
+                disabled={isUploadingAvatar}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                {isUploadingAvatar ? "Đang tải lên..." : "Đổi ảnh đại diện"}
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                hidden
+                onChange={handleAvatarChange}
+              />
+            </div>
+            <div>
+              <div className="profile-summary-name">{profile.fullName}</div>
+              <div className="profile-summary-meta">
+                {profile.username} · {ROLE_LABEL[profile.role] ?? profile.role}
+              </div>
             </div>
           </div>
           <span className={`status-badge ${STATUS_CLASS[profile.status]}`}>
@@ -148,16 +220,22 @@ export function ProfilePage() {
 
       <section className="profile-card">
         <h2>Thông tin cá nhân</h2>
-        <form className="profile-form" onSubmit={handleProfileSubmit}>
+        <form className="profile-form" onSubmit={handleProfileSubmit} noValidate>
+          <FormErrors {...profileFieldErrors} />
           <div className="profile-field">
             <label htmlFor="profile-fullname">Họ và tên</label>
             <input
-              id="profile-fullname"
+
               type="text"
               value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              required
-            />
+              {...profileFieldErrors.fieldProps("fullName", "profile-fullname")}
+              onChange={(e) => {
+                setFullName(e.target.value);
+                profileFieldErrors.clearError("fullName");
+              }}
+              required autoComplete="name" />
+
+            {profileFieldErrors.errors.fullName && <p id={profileFieldErrors.errorId("fullName")} className="field-error">{profileFieldErrors.errors.fullName}</p>}
           </div>
 
           <div className="profile-field">
@@ -171,11 +249,18 @@ export function ProfilePage() {
             />
           </div>
 
-          {profileError && (
-            <div className="form-error" role="alert">
-              {profileError}
-            </div>
-          )}
+          {profile.role !== "TEACHER" && <div className="profile-field">
+            <label htmlFor="profile-description">Mô tả</label>
+            <textarea
+              id="profile-description"
+              value={description}
+              maxLength={1000}
+              rows={4}
+              placeholder="Giới thiệu ngắn về bản thân..."
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </div>}
+
           {profileSuccess && (
             <div className="form-success" role="status">
               {profileSuccess}
@@ -190,50 +275,59 @@ export function ProfilePage() {
 
       <section className="profile-card">
         <h2>Đổi mật khẩu</h2>
-        <form className="profile-form" onSubmit={handlePasswordSubmit}>
+        <form className="profile-form" onSubmit={handlePasswordSubmit} noValidate>
+          <FormErrors {...passwordFieldErrors} />
           <div className="profile-field">
             <label htmlFor="profile-current-password">Mật khẩu hiện tại</label>
             <input
-              id="profile-current-password"
+
               type="password"
               autoComplete="current-password"
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-            />
+              {...passwordFieldErrors.fieldProps("currentPassword", "profile-current-password")}
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                passwordFieldErrors.clearError("currentPassword");
+              }}
+              required />
+
+            {passwordFieldErrors.errors.currentPassword && <p id={passwordFieldErrors.errorId("currentPassword")} className="field-error">{passwordFieldErrors.errors.currentPassword}</p>}
           </div>
 
           <div className="profile-field">
             <label htmlFor="profile-new-password">Mật khẩu mới</label>
             <input
-              id="profile-new-password"
+
               type="password"
               autoComplete="new-password"
-              minLength={6}
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-            />
+              {...passwordFieldErrors.fieldProps("newPassword", "profile-new-password")}
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                passwordFieldErrors.clearError("newPassword");
+              }}
+              required />
+
+            {passwordFieldErrors.errors.newPassword && <p id={passwordFieldErrors.errorId("newPassword")} className="field-error">{passwordFieldErrors.errors.newPassword}</p>}
           </div>
 
           <div className="profile-field">
             <label htmlFor="profile-confirm-password">Nhập lại mật khẩu mới</label>
             <input
-              id="profile-confirm-password"
+
               type="password"
               autoComplete="new-password"
-              minLength={6}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-            />
+              {...passwordFieldErrors.fieldProps("confirmPassword", "profile-confirm-password")}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                passwordFieldErrors.clearError("confirmPassword");
+              }}
+              required />
+
+            {passwordFieldErrors.errors.confirmPassword && <p id={passwordFieldErrors.errorId("confirmPassword")} className="field-error">{passwordFieldErrors.errors.confirmPassword}</p>}
           </div>
 
-          {passwordError && (
-            <div className="form-error" role="alert">
-              {passwordError}
-            </div>
-          )}
           {passwordSuccess && (
             <div className="form-success" role="status">
               {passwordSuccess}

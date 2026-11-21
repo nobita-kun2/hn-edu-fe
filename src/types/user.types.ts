@@ -1,4 +1,4 @@
-export type UserRole = "ADMIN" | "TUTOR" | "STUDENT";
+export type UserRole = "ADMIN" | "TEACHER" | "STUDENT";
 
 export type UserStatus = "PENDING" | "ACTIVE" | "LOCKED" | "REJECTED";
 
@@ -7,12 +7,12 @@ export interface User {
   username: string;
   fullName: string;
   role: UserRole;
+  avatarUrl?: string | null;
 }
 
 export interface TutorProfile {
   id: string;
   userId: string;
-  hourlyRate: number;
   isApproved: boolean;
   bio?: string;
 }
@@ -28,14 +28,6 @@ export interface LoginPayload {
   password: string;
 }
 
-export interface RegisterPayload {
-  username: string;
-  password: string;
-  fullName: string;
-  phone?: string;
-  role: UserRole;
-}
-
 export interface AuthResponse {
   token: string;
   tokenType: string;
@@ -48,15 +40,6 @@ export interface AuthResponse {
   role: UserRole;
 }
 
-export interface RegisterResponse {
-  id: number;
-  username: string;
-  fullName: string;
-  role: UserRole;
-  status: UserStatus;
-  message: string;
-}
-
 export interface UserProfileResponse {
   id: number;
   username: string;
@@ -64,11 +47,14 @@ export interface UserProfileResponse {
   phone?: string;
   role: UserRole;
   status: UserStatus;
+  avatarUrl?: string | null;
+  description?: string | null;
 }
 
 export interface UpdateProfilePayload {
   fullName: string;
   phone?: string;
+  description?: string;
 }
 
 export interface ChangePasswordPayload {
@@ -84,4 +70,14 @@ export interface AdminUserResponse {
   role: UserRole;
   status: UserStatus;
   createdAt: string;
+  avatarUrl?: string | null;
+  description?: string | null;
+}
+
+export interface PublicTeacherResponse {
+  id: number;
+  fullName: string;
+  description?: string | null;
+  avatarUrl?: string | null;
+  introductionVideoUrl?: string | null;
 }

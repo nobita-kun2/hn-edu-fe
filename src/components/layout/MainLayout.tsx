@@ -1,9 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Modal } from "../common/Modal";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 import { useTheme } from "../../hooks/useTheme";
 import { BrandMark } from "../common/BrandMark";
 import { NotificationBell } from "../common/NotificationBell";
+import { UserAvatar } from "../common/UserAvatar";
+import { profileService } from "../../services/profileService";
 import { ROLES } from "../../utils/constants";
 import type { UserRole } from "../../types/user.types";
 import "./MainLayout.css";
@@ -32,6 +35,24 @@ function UsersIcon() {
       <circle cx="9" cy="8" r="3.25" stroke="currentColor" strokeWidth="1.75" />
       <path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
       <path d="M15.5 5.5c1.5.3 2.5 1.5 2.5 3s-1 2.7-2.5 3M18 19c0-2.5-1.5-4.3-3.5-4.9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function LayersIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 3.5L21 8L12 12.5L3 8L12 3.5Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+      <path d="M3 12L12 16.5L21 12M3 16L12 20.5L21 16" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function BookOpenIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 6C10.5 4.7 8.3 4 5.5 4C4.7 4 4 4.7 4 5.5V17C4 16.2 4.7 15.5 5.5 15.5C8.3 15.5 10.5 16.2 12 17.5" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+      <path d="M12 6C13.5 4.7 15.7 4 18.5 4C19.3 4 20 4.7 20 5.5V17C20 16.2 19.3 15.5 18.5 15.5C15.7 15.5 13.5 16.2 12 17.5V6Z" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -91,6 +112,15 @@ function ClipboardCheckIcon() {
   );
 }
 
+function AwardIcon() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.75" />
+      <path d="M8.5 13.5L7 20.5L12 18L17 20.5L15.5 13.5" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function ChatIcon() {
   return (
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -145,38 +175,80 @@ function MenuIcon() {
 const NAV_ITEMS: Record<UserRole, NavItem[]> = {
   [ROLES.ADMIN]: [
     { to: "/admin", label: "Dashboard", icon: <GridIcon />, end: true },
-    { to: "/admin/tutors", label: "Quản lý Gia sư", icon: <UsersIcon /> },
+    { to: "/admin/tutors", label: "Quản lý Giáo viên", icon: <UsersIcon /> },
+    { to: "/admin/students", label: "Quản lý Học viên", icon: <UserIcon /> },
+    { to: "/admin/programs", label: "Quản lý Chương trình đào tạo", icon: <LayersIcon /> },
+    { to: "/admin/courses", label: "Quản lý Khoá học", icon: <BookOpenIcon /> },
     { to: "/admin/classes", label: "Quản lý Lớp học", icon: <BookIcon /> },
     { to: "/admin/schedules", label: "Quản lý Lịch dạy", icon: <CalendarIcon /> },
+    { to: "/admin/quizzes/new", label: "Soạn Quiz", icon: <PencilIcon /> },
     { to: "/admin/tuition", label: "Quản lý Học phí", icon: <WalletIcon /> },
-    { to: "/admin/reports", label: "Báo cáo Thu-Chi & Lương", icon: <ChartIcon /> },
+    { to: "/admin/reports", label: "Báo cáo thu học phí", icon: <ChartIcon /> },
+    { to: "/admin/testimonials", label: "Lời chia sẻ trang chủ", icon: <ChatIcon /> },
+    { to: "/admin/certificates", label: "Chứng chỉ", icon: <AwardIcon /> },
   ],
-  [ROLES.TUTOR]: [
+  [ROLES.TEACHER]: [
     { to: "/tutor", label: "Dashboard", icon: <GridIcon />, end: true },
     { to: "/tutor/classes", label: "Lớp học của tôi", icon: <BookIcon /> },
     { to: "/tutor/quizzes/new", label: "Soạn Quiz", icon: <PencilIcon /> },
     { to: "/tutor/quizzes/results", label: "Kết quả Quiz theo lớp", icon: <ClipboardCheckIcon /> },
-    { to: "/tutor/salary", label: "Xem lương", icon: <WalletIcon /> },
+    { to: "/tutor/chatbot", label: "Chatbot AI trợ giảng", icon: <ChatIcon /> },
   ],
   [ROLES.STUDENT]: [
     { to: "/student", label: "Dashboard", icon: <GridIcon />, end: true },
     { to: "/student/classes", label: "Lớp học của tôi", icon: <BookIcon /> },
+    { to: "/student/tuition", label: "Học phí của tôi", icon: <WalletIcon /> },
     { to: "/student/chatbot", label: "Chatbot AI trợ giảng", icon: <ChatIcon /> },
+    { to: "/student/certificates", label: "Chứng chỉ của tôi", icon: <AwardIcon /> },
   ],
 };
 
 const ROLE_LABEL: Record<UserRole, string> = {
   ADMIN: "Admin",
-  TUTOR: "Gia sư",
+  TEACHER: "Giáo viên",
   STUDENT: "Học viên",
 };
 
+const mobileQuery = window.matchMedia("(max-width: 1023px)");
+const subscribeMobile = (listener: () => void) => {
+  mobileQuery.addEventListener("change", listener);
+  return () => mobileQuery.removeEventListener("change", listener);
+};
+
 export function MainLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const isMobile = useSyncExternalStore(subscribeMobile, () => mobileQuery.matches);
 
   const navItems = user ? NAV_ITEMS[user.role] : [];
+  const navigation = (
+    <nav className="app-nav" aria-label="Điều hướng chính">
+      {navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end}
+        className={({ isActive }) => `app-nav-item ${isActive ? "app-nav-item--active" : ""}`}
+        onClick={() => setIsSidebarOpen(false)}>
+        <span className="app-nav-item-icon">{item.icon}</span>{item.label}
+      </NavLink>)}
+    </nav>
+  );
+
+  useEffect(() => {
+    const close = () => setIsSidebarOpen(false);
+    mobileQuery.addEventListener("change", close);
+    return () => mobileQuery.removeEventListener("change", close);
+  }, []);
+
+  useEffect(() => {
+    // The login response doesn't include the avatar, so fetch it once per
+    // session to show in the header.
+    profileService
+      .getProfile()
+      .then((data) => updateUser({ avatarUrl: data.avatarUrl }))
+      .catch(() => {
+        // Non-critical — the header just falls back to initials.
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="app-shell">
@@ -209,15 +281,13 @@ export function MainLayout() {
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}
             </button>
             <NavLink to="/profile" className="app-header-user">
-              <span className="app-header-user-avatar" aria-hidden="true">
-                <UserIcon />
-              </span>
+              <UserAvatar avatarUrl={user.avatarUrl} fullName={user.fullName} size={32} />
               <span className="app-header-user-info">
                 <span className="app-header-user-name">{user.fullName}</span>
                 <span className="app-header-user-role">{ROLE_LABEL[user.role]}</span>
               </span>
             </NavLink>
-            <button type="button" className="app-header-logout" onClick={logout}>
+            <button type="button" className="app-header-logout" aria-label="Đăng xuất" onClick={logout}>
               <LogoutIcon />
               <span>Đăng xuất</span>
             </button>
@@ -228,30 +298,12 @@ export function MainLayout() {
       <div className="app-body">
         {user && (
           <>
-            {isSidebarOpen && (
-              <button
-                type="button"
-                className="app-sidebar-backdrop"
-                aria-label="Đóng menu"
-                onClick={() => setIsSidebarOpen(false)}
-              />
+            {!isMobile && <aside className="app-sidebar">{navigation}</aside>}
+            {isMobile && isSidebarOpen && (
+              <Modal title="Điều hướng" onClose={() => setIsSidebarOpen(false)} className="navigation-drawer">
+                {navigation}
+              </Modal>
             )}
-            <aside className={`app-sidebar ${isSidebarOpen ? "app-sidebar--open" : ""}`}>
-              <nav className="app-nav">
-                {navItems.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) => `app-nav-item ${isActive ? "app-nav-item--active" : ""}`}
-                    onClick={() => setIsSidebarOpen(false)}
-                  >
-                    <span className="app-nav-item-icon">{item.icon}</span>
-                    {item.label}
-                  </NavLink>
-                ))}
-              </nav>
-            </aside>
           </>
         )}
 

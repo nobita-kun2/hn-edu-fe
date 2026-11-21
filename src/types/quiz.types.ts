@@ -15,7 +15,8 @@ export interface QuizQuestion {
 
 export interface Quiz {
   id: number;
-  classId: number;
+  classId?: number;
+  courseId?: number;
   title: string;
   skillType: QuizSkillType;
   createdBy: number;
@@ -23,6 +24,9 @@ export interface Quiz {
   timeLimitMinutes?: number;
   createdAt: string;
   questions: QuizQuestion[];
+  /** Only populated when the caller is a STUDENT viewing GET /quizzes/get-list-class-quiz?classId={classId}; null otherwise. */
+  submitted?: boolean;
+  score?: number;
 }
 
 export interface QuizChoicePayload {

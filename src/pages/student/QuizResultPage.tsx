@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { BackButton } from "../../components/common/BackButton";
 import { quizService } from "../../services/quizService";
 import type { QuizSubmission } from "../../types/quiz.types";
 import { formatDateTime } from "../../utils/format";
@@ -40,6 +41,7 @@ export function QuizResultPage() {
   if (loadError) {
     return (
       <div className="admin-page">
+        <BackButton />
         <h1>Kết quả quiz</h1>
         <div className="form-error" role="alert">
           {loadError}
@@ -51,6 +53,7 @@ export function QuizResultPage() {
   if (!submission) {
     return (
       <div className="admin-page">
+        <BackButton />
         <h1>Kết quả quiz</h1>
         <p className="admin-hint">
           Bạn chưa làm bài này. <Link to="/student/classes">Quay lại Lớp học của tôi</Link>
@@ -61,6 +64,7 @@ export function QuizResultPage() {
 
   return (
     <div className="admin-page">
+      <BackButton />
       <h1>Kết quả quiz</h1>
 
       <section className="admin-card">

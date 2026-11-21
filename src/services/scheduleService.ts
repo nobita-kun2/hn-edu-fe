@@ -18,44 +18,44 @@ function toRequestPayload(payload: SchedulePayload) {
 
 export const scheduleService = {
   getUpcoming: () =>
-    api.get<ApiResponse<Schedule[]>>("/schedules/upcoming").then((res) => res.data.result),
+    api.get<ApiResponse<Schedule[]>>("/schedules/get-list-upcoming-schedule").then((res) => res.data.result),
 
   getByClass: (classId: number) =>
     api
-      .get<ApiResponse<Schedule[]>>(`/classes/${classId}/schedules`)
+      .get<ApiResponse<Schedule[]>>("/classes/get-list-class-schedule", { params: { classId } })
       .then((res) => res.data.result),
 
   create: (classId: number, payload: SchedulePayload) =>
     api
-      .post<ApiResponse<Schedule>>(`/admin/classes/${classId}/schedules`, toRequestPayload(payload))
+      .post<ApiResponse<Schedule>>(`/admin/classes/create-schedule?classId=${classId}`, toRequestPayload(payload))
       .then((res) => res.data.result),
 
   requestSchedule: (classId: number, payload: SchedulePayload) =>
     api
-      .post<ApiResponse<Schedule>>(`/classes/${classId}/schedules`, toRequestPayload(payload))
+      .post<ApiResponse<Schedule>>("/classes/request-class-schedule", toRequestPayload(payload), { params: { classId } })
       .then((res) => res.data.result),
 
   reschedule: (id: number, payload: SchedulePayload) =>
     api
-      .put<ApiResponse<Schedule>>(`/admin/schedules/${id}`, toRequestPayload(payload))
+      .put<ApiResponse<Schedule>>(`/admin/schedules/reschedule-schedule?scheduleId=${id}`, toRequestPayload(payload))
       .then((res) => res.data.result),
 
   cancel: (id: number) =>
     api
-      .post<ApiResponse<Schedule>>(`/admin/schedules/${id}/cancel`)
+      .post<ApiResponse<Schedule>>(`/admin/schedules/cancel-schedule?scheduleId=${id}`)
       .then((res) => res.data.result),
 
   complete: (id: number) =>
-    api.post<ApiResponse<Schedule>>(`/schedules/${id}/complete`).then((res) => res.data.result),
+    api.post<ApiResponse<Schedule>>(`/schedules/complete-schedule?scheduleId=${id}`).then((res) => res.data.result),
 
   getPending: () =>
-    api.get<ApiResponse<Schedule[]>>("/admin/schedules/pending").then((res) => res.data.result),
+    api.get<ApiResponse<Schedule[]>>("/admin/schedules/get-list-pending-schedule").then((res) => res.data.result),
 
   approve: (id: number) =>
     api
-      .post<ApiResponse<Schedule>>(`/admin/schedules/${id}/approve`)
+      .post<ApiResponse<Schedule>>(`/admin/schedules/approve-schedule?scheduleId=${id}`)
       .then((res) => res.data.result),
 
   reject: (id: number) =>
-    api.post<ApiResponse<Schedule>>(`/admin/schedules/${id}/reject`).then((res) => res.data.result),
+    api.post<ApiResponse<Schedule>>(`/admin/schedules/reject-schedule?scheduleId=${id}`).then((res) => res.data.result),
 };

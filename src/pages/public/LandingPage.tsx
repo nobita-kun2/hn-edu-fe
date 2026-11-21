@@ -1,17 +1,333 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Modal } from "../../components/common/Modal";
+import { FormErrors } from "../../components/common/FormErrors";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuth } from "../../hooks/useAuth";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
+import { SearchableSelect } from "../../components/common/SearchableSelect";
+import { UserAvatar } from "../../components/common/UserAvatar";
 import { ROLE_HOME_PATH } from "../../utils/constants";
+import { toYoutubeEmbedUrl } from "../../utils/youtube";
+import { registrationRequestService } from "../../services/registrationRequestService";
+import { programService } from "../../services/programService";
+import { publicCourseService } from "../../services/publicCourseService";
+import { publicTeacherService } from "../../services/publicTeacherService";
+import { publicStatsService } from "../../services/publicStatsService";
+import { testimonialService, type Testimonial } from "../../services/testimonialService";
+import type { RegistrationRole } from "../../types/registration.types";
+import type { Program } from "../../types/program.types";
+import type { PublicCourseResponse } from "../../types/course.types";
+import type { PublicTeacherResponse } from "../../types/user.types";
+import type { PublicStats } from "../../types/stats.types";
+
 import "./LandingPage.css";
+const logo = "/brand-logo.webp";
+
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const TEACHER_TONES = ["a", "b", "c", "d"] as const;
+const PROGRAM_TONES = ["a", "d", "b", "c"] as const;
+
+function TeacherCarousel({ teachers }: { teachers: PublicTeacherResponse[] }) {
+  const [selected, setSelected] = useState<PublicTeacherResponse | null>(null);
+  return (
+    <>
+      <LandingCarousel id="teacher" label="giáo viên" count={teachers.length}>
+        {teachers.map((teacher, index) => (
+          <li key={teacher.id} className={`teacher-card teacher-card--${TEACHER_TONES[index % TEACHER_TONES.length]}`}>
+            <article>
+              <UserAvatar avatarUrl={teacher.avatarUrl} fullName={teacher.fullName} className="teacher-photo" />
+              <div className="teacher-info">
+                <h3>{teacher.fullName}</h3>
+                {teacher.description?.trim() && <p className="teacher-description">{teacher.description}</p>}
+                <button type="button" className="teacher-profile-button"
+                  aria-label={`Xem hồ sơ ${teacher.fullName}`} onClick={() => setSelected(teacher)}>
+                  Xem hồ sơ <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </article>
+          </li>
+        ))}
+      </LandingCarousel>
+      {selected && (
+        <Modal title={selected.fullName} className="teacher-profile-dialog" onClose={() => setSelected(null)}>
+          {selected.introductionVideoUrl && <TeacherVideo url={selected.introductionVideoUrl} name={selected.fullName} />}
+          <div className="teacher-profile">
+            <UserAvatar avatarUrl={selected.avatarUrl} fullName={selected.fullName} className="teacher-photo" />
+            <p>{selected.description?.trim() || "Giáo viên chưa cập nhật phần giới thiệu."}</p>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+function TeacherVideo({ url, name }: { url: string; name: string }) {
+  const embedUrl = toYoutubeEmbedUrl(url)?.replace("www.youtube.com", "www.youtube-nocookie.com");
+  if (!embedUrl) return null;
+  return (
+    <div className="teacher-video">
+      <h3>Video giới thiệu</h3>
+      <iframe title={`Video giới thiệu của ${name}`} src={embedUrl}
+        width={560} height={315} allow="encrypted-media; picture-in-picture" allowFullScreen />
+    </div>
+  );
+}
+
+function Testimonials({ items }: { items: Testimonial[] }) {
+  if (!items.length) return null;
+  return (
+    <section id="testimonials" aria-labelledby="testimonial-heading">
+      <div className="wrap">
+        <div className="section-head testimonial-heading">
+          <h2 id="testimonial-heading">Chia sẻ từ phụ huynh và học viên</h2>
+        </div>
+        <LandingCarousel id="testimonial" label="lời chia sẻ" count={items.length}>
+          {items.map((item) => (
+            <li key={item.id} className="testimonial-slide">
+              <TestimonialCard item={item} />
+            </li>
+          ))}
+        </LandingCarousel>
+      </div>
+    </section>
+  );
+}
+
+function TestimonialCard({ item }: { item: Testimonial }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const quote = useRef<HTMLQuoteElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const pinned = useRef(false);
+  const hoverBlockedUntil = useRef(0);
+  const [expanded, setExpanded] = useState(false);
+  const [fallbackOpen, setFallbackOpen] = useState(false);
+  const [truncated, setTruncated] = useState(false);
+  const id = `testimonial-full-${item.id}`;
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  useEffect(() => {
+    const preview = quote.current;
+    if (!preview) return;
+    let active = true;
+    const measure = () => {
+      if (active) setTruncated(preview.scrollHeight > preview.clientHeight + 1);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(preview);
+    void document.fonts.ready.then(measure);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [item.quote]);
+
+  function open(persist: boolean) {
+    window.clearTimeout(closeTimer.current);
+    const overlay = panel.current;
+    if (!overlay?.showPopover) {
+      if (persist) setFallbackOpen(true);
+      return;
+    }
+    if (persist) pinned.current = true;
+    overlay.showPopover({ source: trigger.current ?? undefined });
+  }
+
+  function closeAfterHover() {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => {
+      if (!pinned.current && panel.current?.matches(":popover-open")) panel.current.hidePopover();
+    }, 220);
+  }
+
+  return (
+    <article className="testimonial-card" data-truncated={truncated}>
+      {item.hasImage && (
+        <img src={testimonialService.publicImage(item.id)} alt="" loading="lazy" decoding="async" />
+      )}
+      <div className="testimonial-content">
+        <h3>{item.author}</h3>
+        {item.authorContext && <p className="testimonial-context">{item.authorContext}</p>}
+        <blockquote ref={quote}
+          onPointerEnter={(event) => {
+            if (truncated && event.pointerType === "mouse" && performance.now() >= hoverBlockedUntil.current) open(false);
+          }}
+          onPointerLeave={closeAfterHover}>
+          {item.quote}
+        </blockquote>
+      </div>
+      <button ref={trigger} type="button" className="testimonial-read"
+        aria-label={`Đọc đầy đủ nhận xét của ${item.author}`}
+        aria-controls={id} aria-expanded={expanded || fallbackOpen}
+        onClick={() => open(true)} />
+      <div id={id} ref={panel} className="testimonial-popover" popover="auto"
+        role="region" aria-labelledby={`${id}-author`} tabIndex={0}
+        onPointerEnter={() => window.clearTimeout(closeTimer.current)}
+        onPointerLeave={closeAfterHover}
+        onBeforeToggle={(event) => {
+          if (event.newState === "closed") hoverBlockedUntil.current = performance.now() + 350;
+        }}
+        onToggle={(event) => {
+          const visible = event.currentTarget.matches(":popover-open");
+          setExpanded(visible);
+          if (!visible) pinned.current = false;
+        }}>
+        <p id={`${id}-author`} className="testimonial-popover-author">{item.author}</p>
+        {item.authorContext && <p className="testimonial-context">{item.authorContext}</p>}
+        <blockquote>{item.quote}</blockquote>
+      </div>
+      {fallbackOpen && (
+        <Modal title={item.author} onClose={() => setFallbackOpen(false)}>
+          <p style={{ whiteSpace: "pre-wrap" }}>{item.quote}</p>
+        </Modal>
+      )}
+    </article>
+  );
+}
+
+function LandingCarousel({ id, label, count, children }: {
+  id: string; label: string; count: number; children: ReactNode;
+}) {
+  const trackRef = useRef<HTMLUListElement>(null);
+  const pendingPage = useRef<number | null>(null);
+  const [stops, setStops] = useState([0]);
+  const [page, setPage] = useState(0);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const observer = new ResizeObserver(() => {
+      const columns = Number(getComputedStyle(track).getPropertyValue("--teacher-columns"));
+      const limit = track.scrollWidth - track.clientWidth;
+      const start = track.firstElementChild as HTMLElement | null;
+      const offsets = Array.from(track.children, (card) => (card as HTMLElement).offsetLeft - (start?.offsetLeft ?? 0));
+      const pages = offsets.filter((_, index) => index % columns === 0).map((offset) => Math.min(offset, limit));
+      const nextStops = [...new Set(pages)];
+      pendingPage.current = null;
+      setStops(nextStops);
+      setPage(nearestPage(nextStops, track.scrollLeft));
+    });
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [count]);
+
+  function nearestPage(offsets: number[], position: number) {
+    return offsets.reduce((closest, offset, index) =>
+      Math.abs(position - offset) < Math.abs(position - offsets[closest]) ? index : closest, 0);
+  }
+
+  function goTo(index: number) {
+    if (index < 0 || index >= stops.length) return;
+    pendingPage.current = index;
+    trackRef.current?.scrollTo({ left: stops[index] });
+  }
+
+  const hasPages = stops.length > 1;
+  return (
+    <div className={`teacher-carousel${hasPages ? " teacher-carousel--paged" : ""}`}
+      role="region" aria-roledescription="băng chuyền" aria-labelledby={`${id}-heading`}>
+      {hasPages && [-1, 1].map((direction) => (
+        <button key={direction} type="button"
+          className={`teacher-arrow teacher-arrow--${direction < 0 ? "previous" : "next"}`}
+          aria-label={`Trang ${label} ${direction < 0 ? "trước" : "sau"}`}
+          aria-controls={`${id}-track`}
+          aria-disabled={direction < 0 ? page === 0 : page === stops.length - 1}
+          onClick={() => goTo((pendingPage.current ?? page) + direction)}>
+          {direction < 0 ? "‹" : "›"}
+        </button>
+      ))}
+      <ul id={`${id}-track`} className="teacher-grid" ref={trackRef} tabIndex={hasPages ? 0 : undefined}
+        aria-label={`Danh sách ${label}`}
+        onPointerDown={() => { pendingPage.current = null; }}
+        onWheel={() => { pendingPage.current = null; }}
+        onScroll={(event) => {
+          const position = event.currentTarget.scrollLeft;
+          setPage(nearestPage(stops, position));
+          if (pendingPage.current !== null && Math.abs(stops[pendingPage.current] - position) < 2) {
+            pendingPage.current = null;
+          }
+        }}>
+        {children}
+      </ul>
+      {hasPages && (
+        <div className="teacher-dots" role="group" aria-label={`Chọn trang ${label}`}>
+          {stops.map((_, index) => (
+            <button key={index} type="button" aria-label={`Trang ${label} ${index + 1}`}
+              aria-current={page === index ? "page" : undefined} aria-controls={`${id}-track`}
+              onClick={() => goTo(index)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function LandingPage() {
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
-  const [submitted, setSubmitted] = useState(false);
   const { user, isTokenValid, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const isLoggedIn = Boolean(user) && isTokenValid();
+
+  const [programs, setPrograms] = useState<Program[]>([]);
+  const [courses, setCourses] = useState<PublicCourseResponse[]>([]);
+  const [teachers, setTeachers] = useState<PublicTeacherResponse[]>([]);
+  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void testimonialService.published(controller.signal).then(setTestimonials).catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  const [stats, setStats] = useState<PublicStats | null>(null);
+  const [enrollRole, setEnrollRole] = useState<RegistrationRole>("STUDENT");
+  const [fullName, setFullName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [programId, setProgramId] = useState("");
+  const { errors: fieldErrors, setError: setFieldError, clearError: clearFieldError, clearAll: clearFieldErrors, fieldProps, errorId, fieldId, revision } =
+    useFieldErrors();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    programService
+      .getPrograms()
+      .then(setPrograms)
+      .catch(() => setPrograms([]));
+  }, []);
+
+  useEffect(() => {
+    publicCourseService
+      .getCourses()
+      .then(setCourses)
+      .catch(() => setCourses([]));
+  }, []);
+
+  useEffect(() => {
+    publicStatsService
+      .getStats()
+      .then(setStats)
+      .catch(() => setStats(null));
+  }, []);
+
+  useEffect(() => {
+    publicTeacherService
+      .getTeachers()
+      .then(setTeachers)
+      .catch(() => setTeachers([]));
+  }, []);
+
+  useEffect(() => {
+    if (location.hash === "#enroll") {
+      document.getElementById("enroll")?.scrollIntoView({ behavior: "smooth" });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handleAccountClick() {
     if (user && isTokenValid()) {
@@ -23,9 +339,52 @@ export function LandingPage() {
     navigate("/login");
   }
 
-  function handleEnrollSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleEnrollSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setSubmitted(true);
+    if (isSubmitting) return;
+    clearFieldErrors();
+
+    let hasError = false;
+    if (!fullName.trim()) {
+      setFieldError("fullName", "Vui lòng nhập họ tên.");
+      hasError = true;
+    }
+    if (!phone.trim()) {
+      setFieldError("phone", "Vui lòng nhập số điện thoại.");
+      hasError = true;
+    }
+    if (!email.trim()) {
+      setFieldError("email", "Vui lòng nhập email.");
+      hasError = true;
+    } else if (!EMAIL_RE.test(email)) {
+      setFieldError("email", "Email không hợp lệ. Vui lòng kiểm tra lại.");
+      hasError = true;
+    }
+    if (!programId) {
+      setFieldError("programId", "Vui lòng chọn chương trình quan tâm.");
+      hasError = true;
+    }
+    if (hasError) return;
+
+    setIsSubmitting(true);
+    try {
+      await registrationRequestService.submit({
+        fullName,
+        email,
+        phone,
+        role: enrollRole,
+        programId: programId ? Number(programId) : undefined,
+      });
+      setSubmittedEmail(email);
+      setFullName("");
+      setPhone("");
+      setEmail("");
+      setProgramId("");
+    } catch {
+      // The API interceptor announces server errors; retain the entered values.
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -33,18 +392,15 @@ export function LandingPage() {
       <header>
         <div className="wrap nav">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M4 6.5C4 5.7 4.7 5 5.5 5H12V19H5.5C4.7 19 4 18.3 4 17.5V6.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                <path d="M20 6.5C20 5.7 19.3 5 18.5 5H12V19H18.5C19.3 19 20 18.3 20 17.5V6.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-              </svg>
+            <span className="brand-mark">
+              <img src={logo} alt="" />
             </span>
             HNEdu
           </div>
           <nav className="nav-links">
             <a href="#courses">Khoá học</a>
-            <a href="#progress">Theo dõi tiến độ</a>
-            <a href="#testimonials">Học viên nói gì</a>
+            {teachers.length > 0 && <a href="#teachers">Giáo viên</a>}
+            {testimonials.length > 0 && <a href="#testimonials">Chia sẻ</a>}
           </nav>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <button
@@ -90,7 +446,7 @@ export function LandingPage() {
               <p className="eyebrow">Trung tâm Anh ngữ HNEdu</p>
               <h1>Học tiếng Anh vui như giờ ra chơi, tiến bộ rõ từng tuần</h1>
               <p className="lead">
-                Từ bé học Cambridge Starters đến người đi làm luyện IELTS 7.0 — một lộ trình rõ ràng, gia sư được duyệt kỹ, và
+                Từ bé học Cambridge Starters đến người đi làm luyện IELTS 7.0 — một lộ trình rõ ràng, giáo viên được duyệt kỹ, và
                 bảng điểm Quiz bạn xem được mỗi ngày, không cần hỏi group Zalo.
               </p>
               <div className="hero-ctas">
@@ -136,280 +492,79 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="stats">
-          <div className="wrap stats-row">
-            <div className="stat clay clay--a">
-              <div className="num">27</div>
-              <div className="desc">lớp đang mở trong tháng này</div>
-            </div>
-            <div className="stat clay clay--b">
-              <div className="num">94%</div>
-              <div className="desc">học viên đạt mục tiêu band điểm sau khoá</div>
-            </div>
-            <div className="stat clay clay--c">
-              <div className="num">3.200+</div>
-              <div className="desc">câu hỏi Quiz được chấm tự động mỗi tháng</div>
-            </div>
-            <div className="stat clay clay--d">
-              <div className="num">128</div>
-              <div className="desc">phụ huynh & học viên theo dõi tiến độ mỗi tuần</div>
-            </div>
-          </div>
-        </section>
-
-        <section id="courses">
-          <div className="wrap">
-            <div className="section-head">
-              <p className="eyebrow">Khoá học</p>
-              <h2>Hai lộ trình, một trung tâm</h2>
-              <p>Lớp học được xếp theo đúng nhóm đối tượng — không dồn trẻ em và người luyện chứng chỉ vào chung một khung chương trình.</p>
-            </div>
-
-            <div className="track">
-              <div className="track-title">
-                <span className="dot" style={{ background: "var(--tone-a-border)" }} />
-                <h3>Dành cho thiếu nhi & học sinh phổ thông</h3>
+        {stats && (
+          <section className="stats">
+            <div className="wrap stats-row">
+              <div className="stat clay clay--a">
+                <div className="num">{stats.openClassCount}</div>
+                <div className="desc">lớp đang mở</div>
               </div>
-              <div className="card-grid">
-                <div className="course-card clay clay--a">
-                  <span className="level">Starters</span>
-                  <h4>4–6 tuổi</h4>
-                  <p className="meta">Làm quen tiếng Anh qua trò chơi, thẻ từ vựng và bài hát. Sĩ số 8 bé/lớp.</p>
-                  <span className="chip">T3 · T5 — 17:00</span>
-                </div>
-                <div className="course-card clay clay--a">
-                  <span className="level">Movers</span>
-                  <h4>7–9 tuổi</h4>
-                  <p className="meta">Xây nền ngữ pháp cơ bản, luyện nghe-nói phản xạ, Quiz chấm điểm sau mỗi buổi.</p>
-                  <span className="chip">T2 · T4 — 18:00</span>
-                </div>
-                <div className="course-card clay clay--a">
-                  <span className="level">Flyers</span>
-                  <h4>10–12 tuổi</h4>
-                  <p className="meta">Chuẩn bị chứng chỉ YLE Flyers, tăng cường đọc hiểu và viết đoạn ngắn.</p>
-                  <span className="chip">T6 · CN — 09:00</span>
-                </div>
-                <div className="course-card clay clay--a">
-                  <span className="level">Ôn thi vào 10</span>
-                  <h4>Học sinh lớp 8–9</h4>
-                  <p className="meta">Bám sát cấu trúc đề thi tuyển sinh, luyện đề và chữa lỗi ngữ pháp thường gặp.</p>
-                  <span className="chip">T3 · T7 — 19:00</span>
-                </div>
+              <div className="stat clay clay--c">
+                <div className="num">{stats.autoGradedQuizCount.toLocaleString("vi-VN")}+</div>
+                <div className="desc">lượt làm Quiz được chấm tự động</div>
+              </div>
+              <div className="stat clay clay--d">
+                <div className="num">{stats.trackedStudentCount}</div>
+                <div className="desc">học viên đang theo học tại trung tâm</div>
               </div>
             </div>
+          </section>
+        )}
 
-            <div className="track">
-              <div className="track-title">
-                <span className="dot" style={{ background: "var(--tone-d-border)" }} />
-                <h3>Luyện thi chứng chỉ cho người đi làm</h3>
+        {courses.length > 0 && (
+          <section id="courses">
+            <div className="wrap">
+              <div className="section-head">
+                <p className="eyebrow">Khoá học</p>
+                <h2>Các chương trình đang đào tạo</h2>
+                <p>Khoá học được tổ chức theo từng chương trình đào tạo tại trung tâm.</p>
               </div>
-              <div className="card-grid">
-                <div className="course-card clay clay--d">
-                  <span className="level">TOEIC 500–650</span>
-                  <h4>Nền tảng công sở</h4>
-                  <p className="meta">Chiến thuật làm bài Listening–Reading, học buổi tối sau giờ làm.</p>
-                  <span className="chip">T2 · T4 — 20:00</span>
-                </div>
-                <div className="course-card clay clay--d">
-                  <span className="level">TOEIC 650–850</span>
-                  <h4>Nâng cao</h4>
-                  <p className="meta">Luyện đề sát giờ thi thật, chữa chi tiết từng câu sai theo thống kê Quiz.</p>
-                  <span className="chip">T3 · T5 — 20:00</span>
-                </div>
-                <div className="course-card clay clay--d">
-                  <span className="level">IELTS 5.5–6.5</span>
-                  <h4>Overall trung cấp</h4>
-                  <p className="meta">Cân bằng 4 kỹ năng, chú trọng Writing Task 2 và phát âm.</p>
-                  <span className="chip">T7 · CN — 08:30</span>
-                </div>
-                <div className="course-card clay clay--d">
-                  <span className="level">IELTS 6.5–7.5</span>
-                  <h4>Overall nâng cao</h4>
-                  <p className="meta">Luyện phản xạ Speaking 1-kèm-1, feedback bài viết trong 48 giờ.</p>
-                  <span className="chip">T2 · T6 — 19:30</span>
-                </div>
-              </div>
+
+              {Array.from(new Map(courses.map((c) => [c.programId, c.programName]))).map(
+                ([programId, programName], i) => {
+                  const programCourses = courses.filter((c) => c.programId === programId);
+                  const programDesc = programs.find((p) => p.id === programId)?.description;
+                  const tone = PROGRAM_TONES[i % PROGRAM_TONES.length];
+                  return (
+                    <div className="track" key={programId}>
+                      <div className="track-title">
+                        <span className="dot" style={{ background: `var(--tone-${tone}-border)` }} />
+                        <h3>{programName}</h3>
+                      </div>
+                      {programDesc && <p className="track-desc">{programDesc}</p>}
+                      <div className="card-grid">
+                        {programCourses.map((c) => (
+                          <div className={`course-card clay clay--${tone}`} key={c.id}>
+                            <h4>{c.name}</h4>
+                            {c.description && <p className="meta">{c.description}</p>}
+                            <span className="chip">{c.activeClassCount ?? 0} lớp đang hoạt động</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                }
+              )}
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        <section
-          id="progress"
-          style={{ background: "var(--surface)", borderTop: "3px solid var(--border-ink)", borderBottom: "3px solid var(--border-ink)" }}
-        >
-          <div className="wrap">
-            <div className="section-head">
-              <p className="eyebrow">Theo dõi tiến độ</p>
-              <h2>Phụ huynh và học viên thấy tiến độ mỗi ngày</h2>
-              <p>Mỗi bài Quiz được chấm và lưu chi tiết theo từng câu — không chỉ một con số tổng điểm mơ hồ.</p>
+        {teachers.length > 0 && (
+          <section
+            id="teachers"
+          >
+            <div className="wrap">
+              <div className="section-head teacher-heading">
+                <h2 id="teacher-heading">Đội ngũ giáo viên HNEdu</h2>
+                <p>Làm quen với các giáo viên đang giảng dạy tại HNEdu.</p>
+              </div>
+
+              <TeacherCarousel teachers={teachers} />
             </div>
+          </section>
+        )}
 
-            <div className="progress-wrap">
-              <div className="dash clay clay--b">
-                <div className="dash-head">
-                  <div>
-                    <div className="who">Nguyễn Minh Anh</div>
-                    <div className="cls">Lớp Movers B2 · Gia sư: Cô Trang</div>
-                  </div>
-                  <span className="paid-chip">Học phí: đã đóng đến 30/11</span>
-                </div>
-
-                <div className="week-row" aria-label="Điểm danh trong tuần">
-                  <div className="day on">
-                    <span className="l">T2</span>✓
-                  </div>
-                  <div className="day on">
-                    <span className="l">T3</span>✓
-                  </div>
-                  <div className="day off">
-                    <span className="l">T4</span>–
-                  </div>
-                  <div className="day on">
-                    <span className="l">T5</span>✓
-                  </div>
-                  <div className="day make">
-                    <span className="l">T6</span>BÙ
-                  </div>
-                  <div className="day off">
-                    <span className="l">T7</span>–
-                  </div>
-                  <div className="day off">
-                    <span className="l">CN</span>–
-                  </div>
-                </div>
-
-                <div className="vocab">
-                  <svg className="ring" viewBox="0 0 64 64">
-                    <circle cx="32" cy="32" r="26" fill="none" stroke="var(--border-ink)" strokeWidth="6" opacity="0.15" />
-                    <circle
-                      cx="32"
-                      cy="32"
-                      r="26"
-                      fill="none"
-                      stroke="var(--mint)"
-                      strokeWidth="6"
-                      strokeLinecap="round"
-                      strokeDasharray="163.4"
-                      strokeDashoffset="41"
-                      transform="rotate(-90 32 32)"
-                    />
-                    <text x="32" y="37" textAnchor="middle" fontFamily="JetBrains Mono" fontWeight="700" fontSize="14" fill="var(--ink)">
-                      75%
-                    </text>
-                  </svg>
-                  <div>
-                    <div className="n">186 / 250</div>
-                    <div className="l">từ vựng mục tiêu học kỳ này</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="chart-card clay">
-                <div className="chart-head">
-                  <h4>Điểm Quiz 6 bài gần nhất</h4>
-                  <span className="avg">TB 7.8/10</span>
-                </div>
-                <div className="legend">
-                  <span>
-                    <i style={{ background: "var(--primary)" }} />
-                    Ngữ pháp
-                  </span>
-                  <span>
-                    <i style={{ background: "var(--secondary)" }} />
-                    Từ vựng
-                  </span>
-                  <span>
-                    <i style={{ background: "var(--accent)" }} />
-                    Đọc hiểu
-                  </span>
-                </div>
-                <svg
-                  viewBox="0 0 460 190"
-                  width="100%"
-                  role="img"
-                  aria-label="Biểu đồ điểm 6 bài quiz gần nhất, tăng dần từ 6 đến 9 trên 10"
-                >
-                  <line x1="30" y1="10" x2="30" y2="150" stroke="var(--ink-soft)" strokeOpacity="0.3" />
-                  <line x1="30" y1="150" x2="450" y2="150" stroke="var(--ink-soft)" strokeOpacity="0.3" />
-                  <text x="6" y="14" fontFamily="JetBrains Mono" fontSize="11" fill="var(--ink-soft)">
-                    10
-                  </text>
-                  <text x="6" y="82" fontFamily="JetBrains Mono" fontSize="11" fill="var(--ink-soft)">
-                    5
-                  </text>
-                  <text x="10" y="154" fontFamily="JetBrains Mono" fontSize="11" fill="var(--ink-soft)">
-                    0
-                  </text>
-
-                  <polyline points="60,96 130,82 200,68 270,54 340,40 410,26" fill="none" stroke="var(--primary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points="60,110 130,96 200,96 270,68 340,68 410,54" fill="none" stroke="var(--secondary)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  <polyline points="60,124 130,124 200,110 270,96 340,82 410,68" fill="none" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-
-                  <circle cx="410" cy="26" r="5" fill="var(--primary)" />
-                  <circle cx="410" cy="54" r="5" fill="var(--secondary)" />
-                  <circle cx="410" cy="68" r="5" fill="var(--accent)" />
-
-                  <text x="55" y="168" fontFamily="JetBrains Mono" fontSize="10.5" fill="var(--ink-soft)">B1</text>
-                  <text x="125" y="168" fontFamily="JetBrains Mono" fontSize="10.5" fill="var(--ink-soft)">B2</text>
-                  <text x="195" y="168" fontFamily="JetBrains Mono" fontSize="10.5" fill="var(--ink-soft)">B3</text>
-                  <text x="265" y="168" fontFamily="JetBrains Mono" fontSize="10.5" fill="var(--ink-soft)">B4</text>
-                  <text x="335" y="168" fontFamily="JetBrains Mono" fontSize="10.5" fill="var(--ink-soft)">B5</text>
-                  <text x="403" y="168" fontFamily="JetBrains Mono" fontSize="10.5" fill="var(--ink-soft)">B6</text>
-                </svg>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="testimonials">
-          <div className="wrap">
-            <div className="section-head">
-              <p className="eyebrow">Học viên & phụ huynh nói gì</p>
-              <h2>Không phải quảng cáo, là bảng điểm biết nói</h2>
-            </div>
-            <div className="testi-grid">
-              <div className="testi clay clay--a">
-                <p className="quote">
-                  "Trước đây mình toàn nhắn Zalo hỏi cô giáo con học tới đâu. Giờ mở app lên là thấy điểm Quiz từng buổi, khỏi
-                  phải hỏi nữa."
-                </p>
-                <div className="who">
-                  <span className="avatar">HN</span>
-                  <div>
-                    <div className="name">Chị Hồng Nhung</div>
-                    <div className="role">Phụ huynh bé Bảo An, lớp Movers</div>
-                  </div>
-                </div>
-              </div>
-              <div className="testi clay clay--d">
-                <p className="quote">
-                  "Đi làm cả ngày, tối chỉ còn 1 tiếng. Chatbot giúp mình luyện lại ngữ pháp lúc 10 giờ đêm, lớp học thì tập
-                  trung vào Speaking. Từ 5.5 lên 6.5 sau 4 tháng."
-                </p>
-                <div className="who">
-                  <span className="avatar">QH</span>
-                  <div>
-                    <div className="name">Anh Quốc Huy</div>
-                    <div className="role">Nhân viên ngân hàng, luyện IELTS</div>
-                  </div>
-                </div>
-              </div>
-              <div className="testi clay clay--c">
-                <p className="quote">
-                  "Làm Quiz xong là biết điểm liền, không phải chờ cô chấm. Câu nào sai còn biết sai chỗ nào để ôn lại trước
-                  khi thi."
-                </p>
-                <div className="who">
-                  <span className="avatar">GB</span>
-                  <div>
-                    <div className="name">Em Gia Bảo</div>
-                    <div className="role">Học sinh lớp 9, ôn thi vào 10</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        <Testimonials items={testimonials} />
 
         <section id="enroll">
           <div className="wrap">
@@ -420,43 +575,70 @@ export function LandingPage() {
                 </p>
                 <h2>Giữ chỗ 1 buổi học thử — không cần thẻ, không ràng buộc</h2>
                 <p>
-                  Gia sư sẽ liên hệ trong 24 giờ để xếp lớp đúng trình độ, dù bạn là phụ huynh tìm lớp cho con hay người đi
-                  làm ôn chứng chỉ.
+                  Admin sẽ xét duyệt và liên hệ trong 24 giờ để xếp lớp đúng trình độ, dù bạn là phụ huynh tìm lớp cho con
+                  hay giáo viên muốn tham gia giảng dạy.
                 </p>
               </div>
-              <form className="form" onSubmit={handleEnrollSubmit}>
-                <input type="text" placeholder="Họ tên phụ huynh / học viên" required disabled={submitted} />
-                <input type="tel" placeholder="Số điện thoại" required disabled={submitted} />
-                <select required disabled={submitted} defaultValue="">
-                  <option value="" disabled>
-                    Bạn quan tâm lộ trình nào?
-                  </option>
-                  <option>Trẻ em / học sinh phổ thông (YLE)</option>
-                  <option>Người đi làm luyện TOEIC</option>
-                  <option>Người đi làm luyện IELTS</option>
-                </select>
-                <button className="btn btn-primary" type="submit" disabled={submitted}>
-                  Giữ chỗ học thử
+              <form className="form" onSubmit={handleEnrollSubmit} noValidate>
+                <FormErrors errors={fieldErrors} fieldId={fieldId} revision={revision} />
+                <div className="enroll-field">
+                  <label htmlFor="enroll-role">Vai trò đăng ký</label>
+                  <SearchableSelect id="enroll-role" value={enrollRole} disabled={isSubmitting}
+                    onChange={v => setEnrollRole(v as RegistrationRole)} allowClear={false}
+                    options={[{ value: "STUDENT", label: "Học sinh / Phụ huynh" }, { value: "TEACHER", label: "Giáo viên" }]} />
+                </div>
+                <div className="enroll-field">
+                  <label htmlFor="enroll-full-name">Họ tên</label>
+                  <input {...fieldProps("fullName", "enroll-full-name")} type="text" autoComplete="name" required
+                    disabled={isSubmitting} value={fullName}
+                    onChange={e => { setFullName(e.target.value); clearFieldError("fullName"); }} />
+                  {fieldErrors.fullName && <p id={errorId("fullName")} className="field-error">{fieldErrors.fullName}</p>}
+                </div>
+                <div className="enroll-field">
+                  <label htmlFor="enroll-phone">Số điện thoại</label>
+                  <input {...fieldProps("phone", "enroll-phone")} type="tel" autoComplete="tel" required
+                    disabled={isSubmitting} value={phone}
+                    onChange={e => { setPhone(e.target.value); clearFieldError("phone"); }} />
+                  {fieldErrors.phone && <p id={errorId("phone")} className="field-error">{fieldErrors.phone}</p>}
+                </div>
+                <div className="enroll-field">
+                  <label htmlFor="enroll-email">Email</label>
+                  <input {...fieldProps("email", "enroll-email")} type="email" autoComplete="email" required
+                    disabled={isSubmitting} value={email}
+                    onChange={e => { setEmail(e.target.value); clearFieldError("email"); }} />
+                  {fieldErrors.email && <p id={errorId("email")} className="field-error">{fieldErrors.email}</p>}
+                </div>
+                <div className="enroll-field">
+                  <label htmlFor="enroll-program">Chương trình quan tâm</label>
+                  <SearchableSelect {...fieldProps("programId", "enroll-program")} invalid={Boolean(fieldErrors.programId)}
+                    value={programId} disabled={isSubmitting} placeholder="Bạn quan tâm chương trình nào?"
+                    onChange={value => { setProgramId(value); clearFieldError("programId"); }}
+                    options={programs.map(p => ({ value: String(p.id), label: p.name }))} />
+                  {fieldErrors.programId && <p id={errorId("programId")} className="field-error">{fieldErrors.programId}</p>}
+                </div>
+                <button className="btn btn-primary" type="submit" aria-disabled={isSubmitting} aria-busy={isSubmitting}>
+                  {isSubmitting ? "Đang gửi..." : enrollRole === "TEACHER" ? "Đăng ký giảng dạy" : "Giữ chỗ học thử ngay"}
                 </button>
                 <p className="form-note" style={{ color: "var(--accent-ink)" }}>
                   Không thu phí giữ chỗ. Huỷ lịch bất cứ lúc nào.
                 </p>
-                {submitted && (
-                  <p className="success-msg" style={{ color: "var(--accent-ink)" }}>
-                    Đã ghi nhận! Gia sư sẽ gọi lại trong 24 giờ 🎉
-                  </p>
-                )}
               </form>
             </div>
           </div>
         </section>
       </main>
-
+      {submittedEmail && (
+        <Modal title="Đã gửi yêu cầu!" onClose={() => setSubmittedEmail(null)} className="registration-success-dialog">
+          <p>Admin sẽ xét duyệt và gửi thông tin đăng nhập qua email <strong>{submittedEmail}</strong>.</p>
+          <button autoFocus ref={button => { button?.setAttribute("autofocus", ""); }} type="button"
+            className="btn btn-primary" onClick={() => setSubmittedEmail(null)}>Đã hiểu</button>
+        </Modal>
+      )}
       <footer>
         <div className="wrap foot-row">
           <span>© HNEdu — Trung tâm Anh ngữ nội bộ, không phải marketplace mở.</span>
           <span>
-            <Link to="/register">Đăng ký</Link> · <Link to="/login">Đăng nhập</Link>
+            <a href="#enroll">Đăng ký</a> · <Link to="/login">Đăng nhập</Link>
           </span>
         </div>
       </footer>

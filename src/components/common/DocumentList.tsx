@@ -11,15 +11,10 @@ import { toYoutubeEmbedUrl } from "../../utils/youtube";
 import "./DocumentList.css";
 
 interface DocumentListProps {
+  courseId?: number;
   classId?: number;
   scheduleId?: number;
   canManage: boolean;
-}
-
-function getErrorMessage(err: unknown, fallback: string): string {
-  return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
-    : fallback;
 }
 
 const FILE_TYPE_LABEL: Record<DocumentFileType, string> = {
@@ -57,13 +52,11 @@ function AudioPlayerItem({ id }: { id: number }) {
   return <audio controls className="doc-audio-player" src={blobUrl} />;
 }
 
-export function DocumentList({ classId, scheduleId, canManage }: DocumentListProps) {
+export function DocumentList({ courseId, classId, scheduleId, canManage }: DocumentListProps) {
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [documents, setDocuments] = useState<CourseDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [linkForm, setLinkForm] = useState({ fileName: "", url: "" });
@@ -75,19 +68,18 @@ export function DocumentList({ classId, scheduleId, canManage }: DocumentListPro
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadData = useCallback(async () => {
-    setLoadError(null);
     try {
       const data =
-        classId !== undefined
-          ? await documentService.getByClass(classId)
-          : await documentService.getBySchedule(scheduleId as number);
+        courseId !== undefined
+          ? await documentService.getByCourse(courseId)
+          : classId !== undefined
+            ? await documentService.getByClass(classId)
+            : await documentService.getBySchedule(scheduleId as number);
       setDocuments(data);
-    } catch (err) {
-      setLoadError(getErrorMessage(err, "Không tải được học liệu. Vui lòng thử lại."));
     } finally {
       setIsLoading(false);
     }
-  }, [classId, scheduleId]);
+  }, [courseId, classId, scheduleId]);
 
   useEffect(() => {
     loadData();
@@ -104,15 +96,13 @@ export function DocumentList({ classId, scheduleId, canManage }: DocumentListPro
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    setActionError(null);
     setIsUploading(true);
     try {
-      if (classId !== undefined) await documentService.uploadForClass(classId, file);
+      if (courseId !== undefined) await documentService.uploadForCourse(courseId, file);
+      else if (classId !== undefined) await documentService.uploadForClass(classId, file);
       else await documentService.uploadForSchedule(scheduleId as number, file);
       await loadData();
       showToast("Đã tải học liệu lên thành công.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Tải học liệu lên thất bại. Vui lòng thử lại."));
     } finally {
       setIsUploading(false);
     }
@@ -120,17 +110,15 @@ export function DocumentList({ classId, scheduleId, canManage }: DocumentListPro
 
   async function handleAddLink(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setActionError(null);
     setIsAddingLink(true);
     try {
       const payload = { fileName: linkForm.fileName, url: linkForm.url };
-      if (classId !== undefined) await documentService.addVideoLinkForClass(classId, payload);
+      if (courseId !== undefined) await documentService.addVideoLinkForCourse(courseId, payload);
+      else if (classId !== undefined) await documentService.addVideoLinkForClass(classId, payload);
       else await documentService.addVideoLinkForSchedule(scheduleId as number, payload);
       setLinkForm({ fileName: "", url: "" });
       await loadData();
       showToast("Đã thêm link video.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Thêm link video thất bại. Vui lòng thử lại."));
     } finally {
       setIsAddingLink(false);
     }
@@ -143,28 +131,27 @@ export function DocumentList({ classId, scheduleId, canManage }: DocumentListPro
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
     setPendingDeleteId(id);
     try {
       await documentService.deleteDocument(id);
       await loadData();
       showToast("Đã xoá học liệu.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Xoá học liệu thất bại. Vui lòng thử lại."));
     } finally {
       setPendingDeleteId(null);
     }
   }
 
   async function openPreview(doc: CourseDocument) {
-    setActionError(null);
+    if (previewLoadingId !== null) return;
     setPreviewLoadingId(doc.id);
     try {
       const blob = await documentService.downloadBlob(doc.id);
       const blobUrl = URL.createObjectURL(blob);
       setPreview({ title: doc.fileName, kind: doc.fileType === "PDF" ? "PDF" : "IMAGE", blobUrl });
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Không mở được học liệu. Vui lòng thử lại."));
+    } catch (error) {
+      if (!isAxiosError(error) || !error.response?.data?.message) {
+        showToast("Không mở được tài liệu. Vui lòng thử lại.", "error");
+      }
     } finally {
       setPreviewLoadingId(null);
     }
@@ -179,17 +166,6 @@ export function DocumentList({ classId, scheduleId, canManage }: DocumentListPro
 
   return (
     <div className="doc-list">
-      {loadError && (
-        <div className="form-error" role="alert">
-          {loadError}
-        </div>
-      )}
-      {actionError && (
-        <div className="form-error" role="alert">
-          {actionError}
-        </div>
-      )}
-
       {canManage && (
         <div className="doc-list-manage">
           <div className="admin-actions">
@@ -253,7 +229,7 @@ export function DocumentList({ classId, scheduleId, canManage }: DocumentListPro
                     <button
                       type="button"
                       className="admin-btn admin-btn--neutral"
-                      disabled={previewLoadingId === doc.id}
+                      aria-disabled={previewLoadingId !== null}
                       onClick={() => openPreview(doc)}
                     >
                       {previewLoadingId === doc.id ? "Đang mở..." : "Xem"}

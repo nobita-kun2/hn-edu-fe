@@ -1,7 +1,9 @@
+import { DataTable } from "../../components/common/DataTable";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { BackButton } from "../../components/common/BackButton";
 import { classService } from "../../services/classService";
 import { quizService } from "../../services/quizService";
 import type { ClassEntity } from "../../types/class.types";
@@ -16,12 +18,12 @@ const SKILL_LABEL: Record<QuizSkillType, string> = {
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
+    ? ((err.response?.data as { message?: string; } | undefined)?.message ?? fallback)
     : fallback;
 }
 
 export function StudentClassQuizzesPage() {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string; }>();
   const classId = Number(id);
 
   const [cls, setCls] = useState<ClassEntity | null>(null);
@@ -61,6 +63,7 @@ export function StudentClassQuizzesPage() {
   if (loadError || !cls) {
     return (
       <div className="admin-page">
+        <BackButton />
         <h1>Quiz</h1>
         <div className="form-error" role="alert">
           {loadError ?? "Không tìm thấy lớp học."}
@@ -73,7 +76,7 @@ export function StudentClassQuizzesPage() {
     <div className="admin-page">
       <div className="admin-page-header">
         <div>
-          <Link to="/student/classes">← Lớp học của tôi</Link>
+          <BackButton />
           <h1>Quiz — {cls.name}</h1>
         </div>
       </div>
@@ -84,34 +87,55 @@ export function StudentClassQuizzesPage() {
           <p className="admin-hint">Lớp này chưa có quiz nào.</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table" caption={<>Danh sách quiz ({quizzes.length})</>}>
               <thead>
                 <tr>
-                  <th>Tiêu đề</th>
-                  <th>Kỹ năng</th>
-                  <th>Hạn nộp</th>
-                  <th>Thời gian làm bài</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Tiêu đề</th>
+                  <th scope="col">Phạm vi</th>
+                  <th scope="col">Kỹ năng</th>
+                  <th scope="col">Hạn nộp</th>
+                  <th scope="col">Thời gian làm bài</th>
+                  <th scope="col">Điểm</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {quizzes.map((quiz) => (
                   <tr key={quiz.id}>
                     <td>{quiz.title}</td>
+                    <td>
+                      <span className={`status-badge ${quiz.courseId ? "status-badge--info" : "status-badge--success"}`}>
+                        {quiz.courseId ? "Khoá học" : "Lớp học"}
+                      </span>
+                    </td>
                     <td>{SKILL_LABEL[quiz.skillType]}</td>
                     <td>{quiz.dueDate ? formatDateTime(quiz.dueDate) : "—"}</td>
                     <td className="num">
                       {quiz.timeLimitMinutes ? `${quiz.timeLimitMinutes} phút` : "Không giới hạn"}
                     </td>
+                    <td className="num">{quiz.submitted ? quiz.score : 0}/100</td>
                     <td>
-                      <Link to={`/student/quizzes/${quiz.id}`} className="admin-btn admin-btn--primary">
-                        Vào làm bài
+                      <span className={`status-badge ${quiz.submitted ? "status-badge--success" : "status-badge--warning"}`}>
+                        {quiz.submitted ? "Đã làm" : "Chưa làm"}
+                      </span>
+                    </td>
+                    <td>
+                      <Link
+                        to={
+                          quiz.submitted
+                            ? `/student/quizzes/${quiz.id}/result`
+                            : `/student/quizzes/${quiz.id}`
+                        }
+                        className="admin-btn admin-btn--primary"
+                      >
+                        {quiz.submitted ? "Xem bài làm" : "Vào làm bài"}
                       </Link>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>

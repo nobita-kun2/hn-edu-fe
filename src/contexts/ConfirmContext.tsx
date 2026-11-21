@@ -15,7 +15,7 @@ interface ConfirmContextValue {
 
 export const ConfirmContext = createContext<ConfirmContextValue | null>(null);
 
-export function ConfirmProvider({ children }: { children: ReactNode }) {
+export function ConfirmProvider({ children }: { children: ReactNode; }) {
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const resolveRef = useRef<((value: boolean) => void) | null>(null);
 
@@ -46,7 +46,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             >
               {options.confirmText ?? "Xác nhận"}
             </button>
-            <button type="button" className="admin-btn admin-btn--neutral" onClick={() => respond(false)}>
+            <button autoFocus ref={button => { button?.setAttribute("autofocus", ""); }} type="button" className="admin-btn admin-btn--neutral" onClick={() => respond(false)}>
               {options.cancelText ?? "Huỷ"}
             </button>
           </div>

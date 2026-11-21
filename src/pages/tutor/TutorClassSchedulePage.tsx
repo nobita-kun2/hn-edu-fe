@@ -1,5 +1,7 @@
+import { DataTable } from "../../components/common/DataTable";
+import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { classService } from "../../services/classService";
 import { scheduleService } from "../../services/scheduleService";
@@ -8,7 +10,9 @@ import { TimePicker } from "../../components/common/TimePicker";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { DocumentList } from "../../components/common/DocumentList";
 import { Modal } from "../../components/common/Modal";
+import { BackButton } from "../../components/common/BackButton";
 import { useToast } from "../../hooks/useToast";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
 import type { ClassEntity, Schedule, SchedulePayload, ScheduleStatus } from "../../types/class.types";
 import { formatCurrency, formatDate, formatTime } from "../../utils/format";
 
@@ -30,7 +34,7 @@ const STATUS_BADGE_CLASS: Record<ScheduleStatus, string> = {
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
+    ? ((err.response?.data as { message?: string; } | undefined)?.message ?? fallback)
     : fallback;
 }
 
@@ -38,21 +42,20 @@ const emptyForm = { sessionDate: "", startTime: "", endTime: "", note: "" };
 
 export function TutorClassSchedulePage() {
   const { showToast } = useToast();
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string; }>();
   const classId = Number(id);
 
   const [cls, setCls] = useState<ClassEntity | null>(null);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
   const [docsScheduleId, setDocsScheduleId] = useState<number | null>(null);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
-  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formFieldErrors = useFieldErrors();
 
   const loadData = useCallback(async () => {
     setLoadError(null);
@@ -75,14 +78,11 @@ export function TutorClassSchedulePage() {
   }, [loadData]);
 
   async function handleComplete(scheduleId: number) {
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.complete(scheduleId);
       await loadData();
       showToast("Đã đánh dấu buổi học hoàn thành.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Đánh dấu hoàn thành thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
@@ -90,13 +90,29 @@ export function TutorClassSchedulePage() {
 
   function openRequestForm() {
     setForm(emptyForm);
-    setFormError(null);
+    formFieldErrors.clearAll();
     setIsFormOpen(true);
   }
 
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
+    formFieldErrors.clearAll();
+
+    let hasError = false;
+    if (!form.sessionDate) {
+      formFieldErrors.setError("sessionDate", "Vui lòng chọn ngày học.");
+      hasError = true;
+    }
+    if (!form.startTime) {
+      formFieldErrors.setError("startTime", "Vui lòng chọn giờ bắt đầu.");
+      hasError = true;
+    }
+    if (!form.endTime) {
+      formFieldErrors.setError("endTime", "Vui lòng chọn giờ kết thúc.");
+      hasError = true;
+    }
+    if (hasError) return;
+
     setIsSubmitting(true);
 
     const payload: SchedulePayload = {
@@ -111,8 +127,6 @@ export function TutorClassSchedulePage() {
       setIsFormOpen(false);
       await loadData();
       showToast("Đã gửi yêu cầu xếp lịch, chờ Admin duyệt.");
-    } catch (err) {
-      setFormError(getErrorMessage(err, "Gửi yêu cầu xếp lịch thất bại. Vui lòng thử lại."));
     } finally {
       setIsSubmitting(false);
     }
@@ -130,6 +144,7 @@ export function TutorClassSchedulePage() {
   if (loadError || !cls) {
     return (
       <div className="admin-page">
+        <BackButton />
         <h1>Lịch dạy</h1>
         <div className="form-error" role="alert">
           {loadError ?? "Không tìm thấy lớp học."}
@@ -142,7 +157,7 @@ export function TutorClassSchedulePage() {
     <div className="admin-page">
       <div className="admin-page-header">
         <div>
-          <Link to="/tutor/classes">← Lớp học của tôi</Link>
+          <BackButton />
           <h1>{cls.name}</h1>
           <p className="admin-hint">
             Học phí: {formatCurrency(cls.tuitionFee)} · Sĩ số: {cls.currentStudents}/{cls.maxStudents}
@@ -155,44 +170,54 @@ export function TutorClassSchedulePage() {
         )}
       </div>
 
-      {actionError && (
-        <div className="form-error" role="alert">
-          {actionError}
-        </div>
-      )}
-
       {isFormOpen && (
         <section className="admin-card">
           <h2>Đề xuất lịch dạy mới</h2>
           <p className="admin-hint">Yêu cầu sẽ ở trạng thái "Chờ duyệt" cho tới khi Admin duyệt.</p>
-          <form className="admin-form" onSubmit={handleFormSubmit}>
+          <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
+            <FormErrors {...formFieldErrors} />
             <div className="admin-form-grid">
               <div className="admin-field">
                 <label htmlFor="req-schedule-date">Ngày học</label>
                 <DatePicker
-                  id="req-schedule-date"
+
                   value={form.sessionDate}
-                  onChange={(v) => setForm((f) => ({ ...f, sessionDate: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.sessionDate)} {...formFieldErrors.fieldProps("sessionDate", "req-schedule-date")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, sessionDate: v }));
+                    formFieldErrors.clearError("sessionDate");
+                  }}
                 />
+
+                {formFieldErrors.errors.sessionDate && <p id={formFieldErrors.errorId("sessionDate")} className="field-error">{formFieldErrors.errors.sessionDate}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="req-schedule-start">Giờ bắt đầu</label>
                 <TimePicker
-                  id="req-schedule-start"
+
                   value={form.startTime}
-                  onChange={(v) => setForm((f) => ({ ...f, startTime: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.startTime)} {...formFieldErrors.fieldProps("startTime", "req-schedule-start")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, startTime: v }));
+                    formFieldErrors.clearError("startTime");
+                  }}
                 />
+
+                {formFieldErrors.errors.startTime && <p id={formFieldErrors.errorId("startTime")} className="field-error">{formFieldErrors.errors.startTime}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="req-schedule-end">Giờ kết thúc</label>
                 <TimePicker
-                  id="req-schedule-end"
+
                   value={form.endTime}
-                  onChange={(v) => setForm((f) => ({ ...f, endTime: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.endTime)} {...formFieldErrors.fieldProps("endTime", "req-schedule-end")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, endTime: v }));
+                    formFieldErrors.clearError("endTime");
+                  }}
                 />
+
+                {formFieldErrors.errors.endTime && <p id={formFieldErrors.errorId("endTime")} className="field-error">{formFieldErrors.errors.endTime}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="req-schedule-note">Ghi chú</label>
@@ -204,12 +229,6 @@ export function TutorClassSchedulePage() {
                 />
               </div>
             </div>
-
-            {formError && (
-              <div className="form-error" role="alert">
-                {formError}
-              </div>
-            )}
 
             <div className="admin-form-actions">
               <button className="admin-btn admin-btn--primary" type="submit" disabled={isSubmitting}>
@@ -233,14 +252,14 @@ export function TutorClassSchedulePage() {
           <p className="admin-hint">Lớp học chưa có buổi dạy nào được xếp lịch.</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table" caption={<>Lịch dạy ({schedules.length})</>}>
               <thead>
                 <tr>
-                  <th>Ngày học</th>
-                  <th>Giờ học</th>
-                  <th>Ghi chú</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Ngày học</th>
+                  <th scope="col">Giờ học</th>
+                  <th scope="col">Ghi chú</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -283,7 +302,7 @@ export function TutorClassSchedulePage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>

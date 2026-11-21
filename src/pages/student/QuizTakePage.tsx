@@ -1,164 +1,113 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { isAxiosError } from "axios";
-import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { quizService } from "../../services/quizService";
+import { quizAttemptService, type Attempt } from "../../services/quizAttemptService";
 import type { Quiz } from "../../types/quiz.types";
-
-function getErrorMessage(err: unknown, fallback: string): string {
-  return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
-    : fallback;
-}
-
-function formatCountdown(totalSeconds: number): string {
-  const m = Math.floor(totalSeconds / 60);
-  const s = totalSeconds % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
+import { BackButton } from "../../components/common/BackButton";
 
 export function QuizTakePage() {
-  const { quizId } = useParams<{ quizId: string }>();
-  const id = Number(quizId);
+  const id = Number(useParams().quizId);
   const navigate = useNavigate();
-
   const [quiz, setQuiz] = useState<Quiz | null>(null);
-  const [answers, setAnswers] = useState<Record<number, number | undefined>>({});
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const hasAutoSubmitted = useRef(false);
+  const [attempt, setAttempt] = useState<Attempt | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const gate = useRef(false);
+  const version = useRef(0);
+  const clock = useRef<{ deadline: number; received: number } | null>(null);
+
+  function accept(next: Attempt) {
+    if (next.status === "SUBMITTED") { navigate(`/student/quizzes/${id}/result`, { replace: true }); return; }
+    setAttempt(next);
+    clock.current = next.expiresAt ? { deadline: Date.parse(next.expiresAt) - Date.parse(next.serverTime), received: next.receivedAt } : null;
+    setRemaining(clock.current ? Math.max(0, Math.ceil(clock.current.deadline / 1000)) : null);
+  }
 
   useEffect(() => {
-    let cancelled = false;
-    async function init() {
+    let stopped = false;
+    let syncing = false;
+    async function sync() {
+      if (gate.current || syncing) return;
+      syncing = true;
+      const requestedVersion = version.current;
       try {
-        const existing = await quizService.getMySubmission(id);
-        if (cancelled) return;
-        if (existing) {
-          navigate(`/student/quizzes/${id}/result`, { replace: true });
-          return;
+        const next = await quizAttemptService.state(id);
+        if (stopped || gate.current || requestedVersion !== version.current) return;
+        if (next.status === "SUBMITTED") navigate(`/student/quizzes/${id}/result`, { replace: true });
+        else {
+          setAttempt(next);
+          clock.current = next.expiresAt ? { deadline: Date.parse(next.expiresAt) - Date.parse(next.serverTime), received: performance.now() } : null;
+          setRemaining(clock.current ? Math.max(0, Math.ceil(clock.current.deadline / 1000)) : null);
         }
-        const data = await quizService.getQuizById(id);
-        if (cancelled) return;
-        setQuiz(data);
-        setAnswers(Object.fromEntries(data.questions.map((q) => [q.id, undefined])));
-        if (data.timeLimitMinutes) setRemainingSeconds(data.timeLimitMinutes * 60);
-      } catch (err) {
-        if (!cancelled) setLoadError(getErrorMessage(err, "Không tải được đề quiz. Vui lòng thử lại."));
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
+        setError("");
+      } catch { if (!stopped) setError("Không kết nối được máy chủ. Đáp án chưa được xác nhận lưu; hãy thử lại khi có mạng."); }
+      finally { syncing = false; }
     }
-    init();
-    return () => {
-      cancelled = true;
-    };
+    quizService.getQuizById(id).then(q => { if (!stopped) setQuiz(q); }).catch(() => { if (!stopped) setError("Không tải được đề quiz."); });
+    void sync();
+    const poll = window.setInterval(sync, 5000);
+    const tick = window.setInterval(() => {
+      const c = clock.current;
+      if (c) setRemaining(Math.max(0, Math.ceil((c.deadline - (performance.now() - c.received)) / 1000)));
+    }, 250);
+    window.addEventListener("online", sync);
+    window.addEventListener("focus", sync);
+    return () => { stopped = true; clearInterval(poll); clearInterval(tick); window.removeEventListener("online", sync); window.removeEventListener("focus", sync); };
   }, [id, navigate]);
 
-  const handleSubmit = useCallback(async () => {
-    if (!quiz) return;
-    setIsSubmitting(true);
-    setSubmitError(null);
+  async function start() {
+    if (gate.current) return;
+    gate.current = true; setBusy(true);
+    version.current++;
+    try { accept(await quizAttemptService.start(id)); setError(""); }
+    catch { setError("Không bắt đầu được bài làm. Kiểm tra kết nối hoặc hạn nộp."); }
+    finally { gate.current = false; setBusy(false); }
+  }
+  async function choose(questionId: number, choiceId: number) {
+    if (gate.current) return;
+    gate.current = true; setSaving(true); setSaved(false);
+    version.current++;
+    const previous = attempt;
+    setAttempt(a => a ? { ...a, answers: a.answers.map(answer => answer.questionId === questionId ? { ...answer, selectedChoiceId: choiceId } : answer) } : a);
+    try { accept(await quizAttemptService.save(id, questionId, choiceId)); setSaved(true); setError(""); }
+    catch { setAttempt(previous); setError("Lưu thất bại. Lựa chọn chưa được lưu; hãy chọn lại khi có mạng."); }
+    finally { gate.current = false; setSaving(false); }
+  }
+  async function submit() {
+    if (!quiz || gate.current) return;
+    gate.current = true; setBusy(true);
     try {
-      await quizService.submit(
-        id,
-        quiz.questions.map((q) => ({ questionId: q.id, selectedChoiceId: answers[q.id] })),
-      );
+      await quizService.submit(id, quiz.questions.map(q => ({ questionId: q.id })));
       navigate(`/student/quizzes/${id}/result`, { replace: true });
-    } catch (err) {
-      setSubmitError(getErrorMessage(err, "Nộp bài thất bại. Vui lòng thử lại."));
-      setIsSubmitting(false);
-    }
-  }, [quiz, id, answers, navigate]);
-
-  useEffect(() => {
-    if (remainingSeconds === null) return;
-    if (remainingSeconds <= 0) {
-      if (!hasAutoSubmitted.current) {
-        hasAutoSubmitted.current = true;
-        handleSubmit();
-      }
-      return;
-    }
-    const timer = setTimeout(() => setRemainingSeconds((s) => (s !== null ? s - 1 : s)), 1000);
-    return () => clearTimeout(timer);
-  }, [remainingSeconds, handleSubmit]);
-
-  if (isLoading) {
-    return (
-      <div className="admin-page">
-        <h1>Làm bài quiz</h1>
-        <LoadingIndicator />
-      </div>
-    );
+    } catch { setError("Chưa xác nhận được kết quả nộp bài. Vui lòng thử lại."); }
+    finally { gate.current = false; setBusy(false); }
   }
-
-  if (loadError || !quiz) {
-    return (
-      <div className="admin-page">
-        <h1>Làm bài quiz</h1>
-        <div className="form-error" role="alert">
-          {loadError ?? "Không tìm thấy quiz."}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="admin-page">
-      <div className="admin-page-header">
-        <h1>{quiz.title}</h1>
-        {remainingSeconds !== null && (
-          <span className="status-badge status-badge--warning">
-            Còn lại: {formatCountdown(remainingSeconds)}
-          </span>
-        )}
-      </div>
-
-      <div className="quiz-question-list">
-        {quiz.questions.map((q, qIdx) => (
-          <section className="admin-card quiz-question-card" key={q.id}>
-            <p>
-              <strong>
-                Câu {qIdx + 1}: {q.questionText}
-              </strong>
-            </p>
-            <div className="quiz-choice-list">
-              {q.choices.map((c) => (
-                <label className="quiz-choice-row" key={c.id}>
-                  <input
-                    type="radio"
-                    name={`answer-${q.id}`}
-                    checked={answers[q.id] === c.id}
-                    onChange={() => setAnswers((a) => ({ ...a, [q.id]: c.id }))}
-                  />
-                  {c.choiceText}
-                </label>
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      {submitError && (
-        <div className="form-error" role="alert">
-          {submitError}
-        </div>
-      )}
-
-      <div className="admin-form-actions">
-        <button
-          type="button"
-          className="admin-btn admin-btn--primary"
-          disabled={isSubmitting}
-          onClick={handleSubmit}
-        >
-          {isSubmitting ? "Đang nộp bài..." : "Nộp bài"}
-        </button>
-      </div>
-    </div>
-  );
+  const expired = remaining !== null && remaining <= 0;
+  return <div className="admin-page">
+    <BackButton /><h1>{quiz?.title ?? "Làm bài quiz"}</h1>
+    {error && <p className="form-error" role="alert">{error}</p>}
+    {!quiz || !attempt ? <p role="status">Đang tải bài làm…</p>
+      : attempt.status === "NOT_STARTED" ? <section className="admin-card">
+        <h2>Sẵn sàng làm bài?</h2>
+        <p>Thời lượng: {quiz.timeLimitMinutes ? `${quiz.timeLimitMinutes} phút` : "Không giới hạn"}. Thời gian bắt đầu tính khi bấm nút bên dưới. Hạn nộp của quiz có thể kết thúc bài sớm hơn.</p>
+        <p>Đáp án được lưu trên máy chủ. Đóng trang hoặc tải lại không dừng đồng hồ.</p>
+        <button type="button" className="admin-btn admin-btn--primary" disabled={busy} onClick={() => void start()}>{busy ? "Đang bắt đầu…" : "Bắt đầu làm bài"}</button>
+      </section> : <>
+        <p className="status-badge status-badge--warning">{remaining === null ? "Không giới hạn thời lượng" : `Còn lại: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}</p>
+        {expired && <p role="status">Đã hết giờ. Máy chủ đang chấm các đáp án đã lưu; không nhận thêm đáp án.</p>}
+        <p role="status">{saving ? "Đang lưu…" : saved ? "Đã lưu trên máy chủ" : "Chỉ các lựa chọn được máy chủ xác nhận mới được tính điểm."}</p>
+        <div className="quiz-question-list">{quiz.questions.map((q, i) => <section className="admin-card quiz-question-card" key={q.id}>
+          <fieldset disabled={saving || busy || expired} style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend>Câu {i + 1}: {q.questionText}</legend>
+            <div className="quiz-choice-list">{q.choices.map(c => <label className="quiz-choice-row" key={c.id}>
+              <input type="radio" name={`answer-${q.id}`} checked={attempt.answers.find(a => a.questionId === q.id)?.selectedChoiceId === c.id} onChange={() => void choose(q.id, c.id)} />{c.choiceText}
+            </label>)}</div>
+          </fieldset>
+        </section>)}</div>
+        <button type="button" className="admin-btn admin-btn--primary" disabled={saving || busy || expired} onClick={() => void submit()}>{busy ? "Đang nộp…" : "Nộp bài"}</button>
+      </>}
+  </div>;
 }

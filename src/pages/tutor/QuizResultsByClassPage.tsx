@@ -1,17 +1,12 @@
+import { DataTable } from "../../components/common/DataTable";
 import { useCallback, useEffect, useState } from "react";
-import { isAxiosError } from "axios";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { classService } from "../../services/classService";
 import { quizService } from "../../services/quizService";
 import type { ClassEntity } from "../../types/class.types";
 import type { QuestionStat, Quiz, QuizSubmission } from "../../types/quiz.types";
 import { formatDateTime } from "../../utils/format";
-
-function getErrorMessage(err: unknown, fallback: string): string {
-  return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
-    : fallback;
-}
 
 export function QuizResultsByClassPage() {
   const [classes, setClasses] = useState<ClassEntity[]>([]);
@@ -24,7 +19,6 @@ export function QuizResultsByClassPage() {
   const [isLoadingClasses, setIsLoadingClasses] = useState(true);
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(false);
   const [isLoadingResults, setIsLoadingResults] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     classService
@@ -33,12 +27,10 @@ export function QuizResultsByClassPage() {
         setClasses(list);
         if (list.length > 0) setSelectedClassId(list[0].id);
       })
-      .catch((err) => setLoadError(getErrorMessage(err, "Không tải được danh sách lớp học.")))
       .finally(() => setIsLoadingClasses(false));
   }, []);
 
   const loadQuizzes = useCallback(async (classId: number) => {
-    setLoadError(null);
     setIsLoadingQuizzes(true);
     setSelectedQuizId(null);
     setSubmissions([]);
@@ -47,8 +39,6 @@ export function QuizResultsByClassPage() {
       const list = await quizService.getQuizzesByClass(classId);
       setQuizzes(list);
       if (list.length > 0) setSelectedQuizId(list[0].id);
-    } catch (err) {
-      setLoadError(getErrorMessage(err, "Không tải được danh sách quiz. Vui lòng thử lại."));
     } finally {
       setIsLoadingQuizzes(false);
     }
@@ -59,7 +49,6 @@ export function QuizResultsByClassPage() {
   }, [selectedClassId, loadQuizzes]);
 
   const loadResults = useCallback(async (quizId: number) => {
-    setLoadError(null);
     setIsLoadingResults(true);
     try {
       const [submissionList, statList] = await Promise.all([
@@ -68,8 +57,6 @@ export function QuizResultsByClassPage() {
       ]);
       setSubmissions(submissionList);
       setStatistics(statList);
-    } catch (err) {
-      setLoadError(getErrorMessage(err, "Không tải được kết quả quiz. Vui lòng thử lại."));
     } finally {
       setIsLoadingResults(false);
     }
@@ -96,43 +83,30 @@ export function QuizResultsByClassPage() {
         <div className="admin-form-grid">
           <div className="admin-field">
             <label htmlFor="results-class">Lớp học</label>
-            <select
+            <SearchableSelect
               id="results-class"
-              value={selectedClassId ?? ""}
-              onChange={(e) => setSelectedClassId(e.target.value ? Number(e.target.value) : null)}
-            >
-              {classes.length === 0 && <option value="">-- Bạn chưa được phân công lớp nào --</option>}
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+              value={selectedClassId !== null ? String(selectedClassId) : ""}
+              onChange={(v) => setSelectedClassId(v ? Number(v) : null)}
+              options={classes.map((c) => ({ value: String(c.id), label: c.name }))}
+              placeholder={classes.length === 0 ? "-- Bạn chưa được phân công lớp nào --" : "-- Chọn lớp --"}
+            />
           </div>
           <div className="admin-field">
             <label htmlFor="results-quiz">Quiz</label>
-            <select
+            <SearchableSelect
               id="results-quiz"
-              value={selectedQuizId ?? ""}
+              value={selectedQuizId !== null ? String(selectedQuizId) : ""}
+              onChange={(v) => setSelectedQuizId(v ? Number(v) : null)}
+              options={quizzes.map((q) => ({
+                value: String(q.id),
+                label: q.courseId ? `${q.title} (Khoá học)` : q.title,
+              }))}
+              placeholder={quizzes.length === 0 ? "-- Lớp chưa có quiz --" : "-- Chọn quiz --"}
               disabled={isLoadingQuizzes || quizzes.length === 0}
-              onChange={(e) => setSelectedQuizId(e.target.value ? Number(e.target.value) : null)}
-            >
-              {quizzes.length === 0 && <option value="">-- Lớp chưa có quiz --</option>}
-              {quizzes.map((q) => (
-                <option key={q.id} value={q.id}>
-                  {q.title}
-                </option>
-              ))}
-            </select>
+            />
           </div>
         </div>
       </section>
-
-      {loadError && (
-        <div className="form-error" role="alert">
-          {loadError}
-        </div>
-      )}
 
       {selectedQuizId !== null && (
         <>
@@ -144,13 +118,13 @@ export function QuizResultsByClassPage() {
               <p className="admin-hint">Chưa có học viên nào nộp bài.</p>
             ) : (
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <DataTable className="admin-table" caption={<>Bài nộp ({submissions.length})</>}>
                   <thead>
                     <tr>
-                      <th>Học viên</th>
-                      <th>Điểm</th>
-                      <th>Số câu đúng</th>
-                      <th>Nộp lúc</th>
+                      <th scope="col">Học viên</th>
+                      <th scope="col">Điểm</th>
+                      <th scope="col">Số câu đúng</th>
+                      <th scope="col">Nộp lúc</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -165,7 +139,7 @@ export function QuizResultsByClassPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             )}
           </section>
@@ -178,13 +152,13 @@ export function QuizResultsByClassPage() {
               <p className="admin-hint">Chưa có dữ liệu thống kê.</p>
             ) : (
               <div className="admin-table-wrap">
-                <table className="admin-table">
+                <DataTable className="admin-table" caption={<>Thống kê theo câu hỏi</>}>
                   <thead>
                     <tr>
-                      <th>Câu hỏi</th>
-                      <th>Lượt nộp</th>
-                      <th>Số đúng</th>
-                      <th>Tỉ lệ đúng</th>
+                      <th scope="col">Câu hỏi</th>
+                      <th scope="col">Lượt nộp</th>
+                      <th scope="col">Số đúng</th>
+                      <th scope="col">Tỉ lệ đúng</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -197,7 +171,7 @@ export function QuizResultsByClassPage() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </DataTable>
               </div>
             )}
           </section>

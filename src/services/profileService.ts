@@ -5,16 +5,28 @@ import type {
   UpdateProfilePayload,
   UserProfileResponse,
 } from "../types/user.types";
+import type { TuitionPayment } from "../types/tuition.types";
 
 export const profileService = {
   getProfile: () =>
-    api.get<ApiResponse<UserProfileResponse>>("/profile").then((res) => res.data.result),
+    api.get<ApiResponse<UserProfileResponse>>("/profile/get-profile").then((res) => res.data.result),
+
+  getMyPayments: () =>
+    api.get<ApiResponse<TuitionPayment[]>>("/profile/get-list-payment").then((res) => res.data.result),
 
   updateProfile: (payload: UpdateProfilePayload) =>
     api
-      .post<ApiResponse<UserProfileResponse>>("/profile/update", payload)
+      .post<ApiResponse<UserProfileResponse>>("/profile/update-profile", payload)
       .then((res) => res.data.result),
 
+  uploadAvatar: (file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return api
+      .post<ApiResponse<UserProfileResponse>>("/profile/upload-avatar", formData, { timeout: 120000 })
+      .then((res) => res.data.result);
+  },
+
   changePassword: (payload: ChangePasswordPayload) =>
-    api.post<ApiResponse<void>>("/profile/password", payload).then((res) => res.data),
+    api.post<ApiResponse<void>>("/profile/change-password", payload).then((res) => res.data),
 };

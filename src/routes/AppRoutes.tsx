@@ -6,11 +6,9 @@ import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { ROLES } from "../utils/constants";
 
 import { LandingPage } from "../pages/public/LandingPage";
+import { PasswordRecoveryPage } from "../pages/auth/PasswordRecoveryPage";
 
 const LoginPage = lazy(() => import("../pages/auth/LoginPage").then((m) => ({ default: m.LoginPage })));
-const RegisterPage = lazy(() =>
-  import("../pages/auth/RegisterPage").then((m) => ({ default: m.RegisterPage })),
-);
 const ProfilePage = lazy(() =>
   import("../pages/common/ProfilePage").then((m) => ({ default: m.ProfilePage })),
 );
@@ -20,6 +18,15 @@ const AdminDashboardPage = lazy(() =>
 );
 const TutorManagementPage = lazy(() =>
   import("../pages/admin/TutorManagementPage").then((m) => ({ default: m.TutorManagementPage })),
+);
+const StudentManagementPage = lazy(() =>
+  import("../pages/admin/StudentManagementPage").then((m) => ({ default: m.StudentManagementPage })),
+);
+const ProgramManagementPage = lazy(() =>
+  import("../pages/admin/ProgramManagementPage").then((m) => ({ default: m.ProgramManagementPage })),
+);
+const CourseManagementPage = lazy(() =>
+  import("../pages/admin/CourseManagementPage").then((m) => ({ default: m.CourseManagementPage })),
 );
 const ClassManagementPage = lazy(() =>
   import("../pages/admin/ClassManagementPage").then((m) => ({ default: m.ClassManagementPage })),
@@ -39,6 +46,12 @@ const TuitionManagementPage = lazy(() =>
 );
 const RevenueReportPage = lazy(() =>
   import("../pages/admin/RevenueReportPage").then((m) => ({ default: m.RevenueReportPage })),
+);
+const TestimonialManagementPage = lazy(() =>
+  import("../pages/admin/TestimonialManagementPage").then((m) => ({ default: m.TestimonialManagementPage })),
+);
+const CertificateManagementPage = lazy(() =>
+  import("../pages/admin/CertificateManagementPage").then((m) => ({ default: m.CertificateManagementPage })),
 );
 
 const TutorDashboardPage = lazy(() =>
@@ -60,10 +73,6 @@ const QuizResultsByClassPage = lazy(() =>
     default: m.QuizResultsByClassPage,
   })),
 );
-const TutorSalaryPage = lazy(() =>
-  import("../pages/tutor/TutorSalaryPage").then((m) => ({ default: m.TutorSalaryPage })),
-);
-
 const StudentDashboardPage = lazy(() =>
   import("../pages/student/StudentDashboardPage").then((m) => ({ default: m.StudentDashboardPage })),
 );
@@ -87,7 +96,13 @@ const QuizResultPage = lazy(() =>
   import("../pages/student/QuizResultPage").then((m) => ({ default: m.QuizResultPage })),
 );
 const ChatbotPage = lazy(() =>
-  import("../pages/student/ChatbotPage").then((m) => ({ default: m.ChatbotPage })),
+  import("../pages/common/ChatbotPage").then((m) => ({ default: m.ChatbotPage })),
+);
+const StudentTuitionPage = lazy(() =>
+  import("../pages/student/StudentTuitionPage").then((m) => ({ default: m.StudentTuitionPage })),
+);
+const StudentCertificatesPage = lazy(() =>
+  import("../pages/student/StudentCertificatesPage").then((m) => ({ default: m.StudentCertificatesPage })),
 );
 
 function RouteFallback() {
@@ -104,7 +119,8 @@ export function AppRoutes() {
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<PasswordRecoveryPage key="forgot" />} />
+        <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" />} />
 
         <Route element={<MainLayout />}>
           <Route
@@ -130,6 +146,30 @@ export function AppRoutes() {
             element={
               <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                 <TutorManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/students"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                <StudentManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/programs"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                <ProgramManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/courses"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                <CourseManagementPage />
               </ProtectedRoute>
             }
           />
@@ -166,10 +206,26 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="/admin/testimonials"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                <TestimonialManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/reports"
             element={
               <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                 <RevenueReportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/certificates"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
+                <CertificateManagementPage />
               </ProtectedRoute>
             }
           />
@@ -178,7 +234,7 @@ export function AppRoutes() {
           <Route
             path="/tutor"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.TUTOR]}>
+              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
                 <TutorDashboardPage />
               </ProtectedRoute>
             }
@@ -186,7 +242,7 @@ export function AppRoutes() {
           <Route
             path="/tutor/classes"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.TUTOR]}>
+              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
                 <TutorClassesPage />
               </ProtectedRoute>
             }
@@ -194,7 +250,7 @@ export function AppRoutes() {
           <Route
             path="/tutor/classes/:id"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.TUTOR]}>
+              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
                 <TutorClassSchedulePage />
               </ProtectedRoute>
             }
@@ -202,7 +258,15 @@ export function AppRoutes() {
           <Route
             path="/tutor/quizzes/new"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.TUTOR]}>
+              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
+                <QuizCreatePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/quizzes/new"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
                 <QuizCreatePage />
               </ProtectedRoute>
             }
@@ -210,16 +274,17 @@ export function AppRoutes() {
           <Route
             path="/tutor/quizzes/results"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.TUTOR]}>
+              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
                 <QuizResultsByClassPage />
               </ProtectedRoute>
             }
           />
+
           <Route
-            path="/tutor/salary"
+            path="/tutor/chatbot"
             element={
-              <ProtectedRoute allowedRoles={[ROLES.TUTOR]}>
-                <TutorSalaryPage />
+              <ProtectedRoute allowedRoles={[ROLES.TEACHER]}>
+                <ChatbotPage />
               </ProtectedRoute>
             }
           />
@@ -278,6 +343,22 @@ export function AppRoutes() {
             element={
               <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
                 <ChatbotPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/tuition"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
+                <StudentTuitionPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/certificates"
+            element={
+              <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
+                <StudentCertificatesPage />
               </ProtectedRoute>
             }
           />

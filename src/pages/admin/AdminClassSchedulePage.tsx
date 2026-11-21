@@ -1,5 +1,7 @@
+import { DataTable } from "../../components/common/DataTable";
+import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { classService } from "../../services/classService";
 import { scheduleService } from "../../services/scheduleService";
@@ -8,8 +10,10 @@ import { TimePicker } from "../../components/common/TimePicker";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { DocumentList } from "../../components/common/DocumentList";
 import { Modal } from "../../components/common/Modal";
+import { BackButton } from "../../components/common/BackButton";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
 import type { ClassEntity, Schedule, SchedulePayload, ScheduleStatus } from "../../types/class.types";
 import { formatCurrency, formatDate, formatTime, toIsoDate } from "../../utils/format";
 
@@ -31,7 +35,7 @@ const STATUS_BADGE_CLASS: Record<ScheduleStatus, string> = {
 
 function getErrorMessage(err: unknown, fallback: string): string {
   return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
+    ? ((err.response?.data as { message?: string; } | undefined)?.message ?? fallback)
     : fallback;
 }
 
@@ -40,7 +44,7 @@ const emptyForm = { sessionDate: "", startTime: "", endTime: "", note: "" };
 export function AdminClassSchedulePage() {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string; }>();
   const classId = Number(id);
 
   const [cls, setCls] = useState<ClassEntity | null>(null);
@@ -51,11 +55,10 @@ export function AdminClassSchedulePage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(emptyForm);
-  const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [docsScheduleId, setDocsScheduleId] = useState<number | null>(null);
+  const formFieldErrors = useFieldErrors();
 
   const loadData = useCallback(async () => {
     setLoadError(null);
@@ -80,7 +83,7 @@ export function AdminClassSchedulePage() {
   function openCreateForm() {
     setEditingId(null);
     setForm(emptyForm);
-    setFormError(null);
+    formFieldErrors.clearAll();
     setIsFormOpen(true);
   }
 
@@ -92,13 +95,29 @@ export function AdminClassSchedulePage() {
       endTime: formatTime(schedule.endTime),
       note: schedule.note ?? "",
     });
-    setFormError(null);
+    formFieldErrors.clearAll();
     setIsFormOpen(true);
   }
 
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setFormError(null);
+    formFieldErrors.clearAll();
+
+    let hasError = false;
+    if (!form.sessionDate) {
+      formFieldErrors.setError("sessionDate", "Vui lòng chọn ngày học.");
+      hasError = true;
+    }
+    if (!form.startTime) {
+      formFieldErrors.setError("startTime", "Vui lòng chọn giờ bắt đầu.");
+      hasError = true;
+    }
+    if (!form.endTime) {
+      formFieldErrors.setError("endTime", "Vui lòng chọn giờ kết thúc.");
+      hasError = true;
+    }
+    if (hasError) return;
+
     setIsSubmitting(true);
 
     const payload: SchedulePayload = {
@@ -117,8 +136,6 @@ export function AdminClassSchedulePage() {
       setIsFormOpen(false);
       await loadData();
       showToast(editingId ? "Đã dời lịch dạy." : "Đã xếp lịch dạy mới.");
-    } catch (err) {
-      setFormError(getErrorMessage(err, "Lưu lịch dạy thất bại. Vui lòng thử lại."));
     } finally {
       setIsSubmitting(false);
     }
@@ -131,42 +148,33 @@ export function AdminClassSchedulePage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.cancel(scheduleId);
       await loadData();
       showToast("Đã huỷ lịch dạy.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Huỷ lịch thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
   }
 
   async function handleComplete(scheduleId: number) {
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.complete(scheduleId);
       await loadData();
       showToast("Đã đánh dấu buổi học hoàn thành.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Đánh dấu hoàn thành thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
   }
 
   async function handleApprove(scheduleId: number) {
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.approve(scheduleId);
       await loadData();
       showToast("Đã duyệt lịch dạy.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Duyệt lịch dạy thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
@@ -179,14 +187,11 @@ export function AdminClassSchedulePage() {
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
     setPendingActionId(scheduleId);
     try {
       await scheduleService.reject(scheduleId);
       await loadData();
       showToast("Đã từ chối lịch dạy.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Từ chối lịch dạy thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
@@ -204,6 +209,7 @@ export function AdminClassSchedulePage() {
   if (loadError || !cls) {
     return (
       <div className="admin-page">
+        <BackButton />
         <h1>Lịch dạy</h1>
         <div className="form-error" role="alert">
           {loadError ?? "Không tìm thấy lớp học."}
@@ -216,10 +222,10 @@ export function AdminClassSchedulePage() {
     <div className="admin-page">
       <div className="admin-page-header">
         <div>
-          <Link to="/admin/classes">← Quản lý Lớp học</Link>
+          <BackButton />
           <h1>{cls.name}</h1>
           <p className="admin-hint">
-            Gia sư: {cls.tutorName ?? "—"} · Học phí: {formatCurrency(cls.tuitionFee)} · Sĩ số:{" "}
+            Giáo viên: {cls.teacherName ?? "—"} · Học phí: {formatCurrency(cls.tuitionFee)} · Sĩ số:{" "}
             {cls.currentStudents}/{cls.maxStudents}
           </p>
         </div>
@@ -230,43 +236,53 @@ export function AdminClassSchedulePage() {
         )}
       </div>
 
-      {actionError && (
-        <div className="form-error" role="alert">
-          {actionError}
-        </div>
-      )}
-
       {isFormOpen && (
         <section className="admin-card">
           <h2>{editingId ? "Dời lịch dạy" : "Xếp lịch dạy mới"}</h2>
-          <form className="admin-form" onSubmit={handleFormSubmit}>
+          <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
+            <FormErrors {...formFieldErrors} />
             <div className="admin-form-grid">
               <div className="admin-field">
                 <label htmlFor="schedule-date">Ngày học</label>
                 <DatePicker
-                  id="schedule-date"
+
                   value={form.sessionDate}
-                  onChange={(v) => setForm((f) => ({ ...f, sessionDate: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.sessionDate)} {...formFieldErrors.fieldProps("sessionDate", "schedule-date")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, sessionDate: v }));
+                    formFieldErrors.clearError("sessionDate");
+                  }}
                 />
+
+                {formFieldErrors.errors.sessionDate && <p id={formFieldErrors.errorId("sessionDate")} className="field-error">{formFieldErrors.errors.sessionDate}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="schedule-start">Giờ bắt đầu</label>
                 <TimePicker
-                  id="schedule-start"
+
                   value={form.startTime}
-                  onChange={(v) => setForm((f) => ({ ...f, startTime: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.startTime)} {...formFieldErrors.fieldProps("startTime", "schedule-start")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, startTime: v }));
+                    formFieldErrors.clearError("startTime");
+                  }}
                 />
+
+                {formFieldErrors.errors.startTime && <p id={formFieldErrors.errorId("startTime")} className="field-error">{formFieldErrors.errors.startTime}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="schedule-end">Giờ kết thúc</label>
                 <TimePicker
-                  id="schedule-end"
+
                   value={form.endTime}
-                  onChange={(v) => setForm((f) => ({ ...f, endTime: v }))}
-                  required
+                  invalid={Boolean(formFieldErrors.errors.endTime)} {...formFieldErrors.fieldProps("endTime", "schedule-end")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, endTime: v }));
+                    formFieldErrors.clearError("endTime");
+                  }}
                 />
+
+                {formFieldErrors.errors.endTime && <p id={formFieldErrors.errorId("endTime")} className="field-error">{formFieldErrors.errors.endTime}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="schedule-note">Ghi chú</label>
@@ -278,12 +294,6 @@ export function AdminClassSchedulePage() {
                 />
               </div>
             </div>
-
-            {formError && (
-              <div className="form-error" role="alert">
-                {formError}
-              </div>
-            )}
 
             <div className="admin-form-actions">
               <button className="admin-btn admin-btn--primary" type="submit" disabled={isSubmitting}>
@@ -307,14 +317,14 @@ export function AdminClassSchedulePage() {
           <p className="admin-hint">Lớp học chưa có buổi dạy nào được xếp lịch.</p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table" caption={<>Lịch dạy ({schedules.length})</>}>
               <thead>
                 <tr>
-                  <th>Ngày học</th>
-                  <th>Giờ học</th>
-                  <th>Ghi chú</th>
-                  <th>Trạng thái</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Ngày học</th>
+                  <th scope="col">Giờ học</th>
+                  <th scope="col">Ghi chú</th>
+                  <th scope="col">Trạng thái</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -395,7 +405,35 @@ export function AdminClassSchedulePage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
+          </div>
+        )}
+      </section>
+
+      <section className="admin-card">
+        <h2>Học viên của lớp ({cls.students?.length ?? 0})</h2>
+        {!cls.students || cls.students.length === 0 ? (
+          <p className="admin-hint">Lớp này chưa có học viên nào.</p>
+        ) : (
+          <div className="admin-table-wrap">
+            <DataTable className="admin-table" caption={<>Học viên của lớp ({cls.students?.length ?? 0})</>}>
+              <thead>
+                <tr>
+                  <th scope="col">Họ và tên</th>
+                  <th scope="col">Username</th>
+                  <th scope="col">Số điện thoại</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cls.students.map((s) => (
+                  <tr key={s.id}>
+                    <td>{s.fullName}</td>
+                    <td>{s.username}</td>
+                    <td>{s.phone || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
           </div>
         )}
       </section>

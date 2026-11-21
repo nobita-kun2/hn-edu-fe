@@ -1,13 +1,20 @@
+import { DataTable } from "../../components/common/DataTable";
+import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { isAxiosError } from "axios";
 import { classService } from "../../services/classService";
+import { courseService } from "../../services/courseService";
 import { quizService } from "../../services/quizService";
+import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { DatePicker } from "../../components/common/DatePicker";
 import { TimePicker } from "../../components/common/TimePicker";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
+import { useFieldErrors } from "../../hooks/useFieldErrors";
+import { useAuth } from "../../hooks/useAuth";
+import { ROLES } from "../../utils/constants";
 import type { ClassEntity } from "../../types/class.types";
+import type { Course } from "../../types/course.types";
 import type { Quiz, QuizPayload, QuizSkillType } from "../../types/quiz.types";
 import { formatDateTime, toIsoDateTime } from "../../utils/format";
 
@@ -17,11 +24,7 @@ const SKILL_LABEL: Record<QuizSkillType, string> = {
   READING: "Đọc hiểu",
 };
 
-function getErrorMessage(err: unknown, fallback: string): string {
-  return isAxiosError(err)
-    ? ((err.response?.data as { message?: string } | undefined)?.message ?? fallback)
-    : fallback;
-}
+type QuizScope = "CLASS" | "COURSE";
 
 interface ChoiceDraft {
   choiceText: string;
@@ -53,14 +56,18 @@ const emptyForm = {
 };
 
 export function QuizCreatePage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === ROLES.ADMIN;
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const [scope, setScope] = useState<QuizScope>("CLASS");
   const [classes, setClasses] = useState<ClassEntity[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [isLoadingClasses, setIsLoadingClasses] = useState(true);
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -68,43 +75,59 @@ export function QuizCreatePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const formFieldErrors = useFieldErrors();
+
+  // Admin may create a course quiz for any course; a teacher only for courses
+  // they actually teach a class of.
+  const availableCourseIds = isAdmin
+    ? new Set(courses.map((c) => c.id))
+    : new Set(classes.map((c) => c.courseId));
+  const availableCourses = courses.filter((c) => availableCourseIds.has(c.id));
 
   useEffect(() => {
-    classService
-      .getMyClasses()
-      .then((list) => {
-        setClasses(list);
-        if (list.length > 0) setSelectedClassId(list[0].id);
+    const classesPromise = isAdmin ? classService.getClasses() : classService.getMyClasses();
+    Promise.all([classesPromise, courseService.getCourses()])
+      .then(([classList, courseList]) => {
+        setClasses(classList);
+        setCourses(courseList);
+        if (classList.length > 0) setSelectedClassId(classList[0].id);
+        const scopedCourseIds = isAdmin
+          ? new Set(courseList.map((c) => c.id))
+          : new Set(classList.map((c) => c.courseId));
+        const scopedCourses = courseList.filter((c) => scopedCourseIds.has(c.id));
+        if (scopedCourses.length > 0) setSelectedCourseId(scopedCourses[0].id);
       })
-      .catch((err) => setLoadError(getErrorMessage(err, "Không tải được danh sách lớp học.")))
       .finally(() => setIsLoadingClasses(false));
-  }, []);
+  }, [isAdmin]);
 
-  const loadQuizzes = useCallback(async (classId: number) => {
-    setLoadError(null);
+  const loadQuizzes = useCallback(async () => {
+    const targetId = scope === "CLASS" ? selectedClassId : selectedCourseId;
+    if (targetId === null) {
+      setQuizzes([]);
+      return;
+    }
     setIsLoadingQuizzes(true);
     try {
-      const list = await quizService.getQuizzesByClass(classId);
+      const list =
+        scope === "CLASS"
+          ? await quizService.getQuizzesByClass(targetId)
+          : await quizService.getQuizzesByCourse(targetId);
       setQuizzes(list);
-    } catch (err) {
-      setLoadError(getErrorMessage(err, "Không tải được danh sách quiz. Vui lòng thử lại."));
     } finally {
       setIsLoadingQuizzes(false);
     }
-  }, []);
+  }, [scope, selectedClassId, selectedCourseId]);
 
   useEffect(() => {
-    if (selectedClassId !== null) {
-      loadQuizzes(selectedClassId);
-      setIsFormOpen(false);
-    }
-  }, [selectedClassId, loadQuizzes]);
+    loadQuizzes();
+    setIsFormOpen(false);
+  }, [loadQuizzes]);
 
   function openCreateForm() {
     setEditingId(null);
     setForm(emptyForm);
     setFormError(null);
+    formFieldErrors.clearAll();
     setIsFormOpen(true);
   }
 
@@ -125,6 +148,7 @@ export function QuizCreatePage() {
       })),
     });
     setFormError(null);
+    formFieldErrors.clearAll();
     setIsFormOpen(true);
   }
 
@@ -186,6 +210,26 @@ export function QuizCreatePage() {
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setFormError(null);
+    formFieldErrors.clearAll();
+
+    let hasError = false;
+    if (!form.title.trim()) {
+      formFieldErrors.setError("title", "Vui lòng nhập tiêu đề quiz.");
+      hasError = true;
+    }
+    form.questions.forEach((q, qIdx) => {
+      if (!q.questionText.trim()) {
+        formFieldErrors.setError(`question-${qIdx}`, "Vui lòng nhập nội dung câu hỏi.");
+        hasError = true;
+      }
+      q.choices.forEach((c, cIdx) => {
+        if (!c.choiceText.trim()) {
+          formFieldErrors.setError(`choice-${qIdx}-${cIdx}`, "Vui lòng nhập nội dung lựa chọn.");
+          hasError = true;
+        }
+      });
+    });
+    if (hasError) return;
 
     if (form.questions.length === 0) {
       setFormError("Quiz phải có ít nhất 1 câu hỏi.");
@@ -202,7 +246,8 @@ export function QuizCreatePage() {
       }
     }
 
-    if (selectedClassId === null) return;
+    if (!editingId && scope === "CLASS" && selectedClassId === null) return;
+    if (!editingId && scope === "COURSE" && selectedCourseId === null) return;
 
     const payload: QuizPayload = {
       title: form.title,
@@ -219,35 +264,31 @@ export function QuizCreatePage() {
     try {
       if (editingId) {
         await quizService.updateQuiz(editingId, payload);
+      } else if (scope === "CLASS") {
+        await quizService.createQuiz(selectedClassId as number, payload);
       } else {
-        await quizService.createQuiz(selectedClassId, payload);
+        await quizService.createQuizForCourse(selectedCourseId as number, payload);
       }
       setIsFormOpen(false);
-      await loadQuizzes(selectedClassId);
+      await loadQuizzes();
       showToast(editingId ? "Đã cập nhật quiz." : "Đã tạo quiz mới.");
-    } catch (err) {
-      setFormError(getErrorMessage(err, "Lưu quiz thất bại. Vui lòng thử lại."));
     } finally {
       setIsSubmitting(false);
     }
   }
 
   async function handleDelete(quizId: number) {
-    if (selectedClassId === null) return;
     const ok = await confirm({
       message: "Xoá quiz này? Hành động không thể hoàn tác.",
       confirmText: "Xoá",
       danger: true,
     });
     if (!ok) return;
-    setActionError(null);
     setPendingActionId(quizId);
     try {
       await quizService.deleteQuiz(quizId);
-      await loadQuizzes(selectedClassId);
+      await loadQuizzes();
       showToast("Đã xoá quiz.");
-    } catch (err) {
-      setActionError(getErrorMessage(err, "Xoá quiz thất bại. Vui lòng thử lại."));
     } finally {
       setPendingActionId(null);
     }
@@ -266,68 +307,102 @@ export function QuizCreatePage() {
     <div className="admin-page">
       <div className="admin-page-header">
         <h1>Soạn Quiz</h1>
-        {selectedClassId !== null && (
-          <button type="button" className="admin-btn admin-btn--primary" onClick={openCreateForm}>
-            + Tạo quiz mới
-          </button>
-        )}
+        {((scope === "CLASS" && selectedClassId !== null) ||
+          (scope === "COURSE" && selectedCourseId !== null)) && (
+            <button type="button" className="admin-btn admin-btn--primary" onClick={openCreateForm}>
+              + Tạo quiz mới
+            </button>
+          )}
       </div>
 
       <section className="admin-card">
-        <div className="admin-field">
-          <label htmlFor="quiz-class">Lớp học</label>
-          <select
-            id="quiz-class"
-            value={selectedClassId ?? ""}
-            onChange={(e) => setSelectedClassId(e.target.value ? Number(e.target.value) : null)}
-          >
-            {classes.length === 0 && <option value="">-- Bạn chưa được phân công lớp nào --</option>}
-            {classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <div className="admin-form-grid">
+          {isAdmin && (
+            <div className="admin-field">
+              <label htmlFor="quiz-scope">Phạm vi</label>
+              <SearchableSelect
+                id="quiz-scope"
+                value={scope}
+                onChange={(v) => setScope(v as QuizScope)}
+                options={[
+                  { value: "CLASS", label: "Theo lớp học" },
+                  { value: "COURSE", label: "Theo khoá học" },
+                ]}
+                allowClear={false}
+              />
+            </div>
+          )}
+          {scope === "CLASS" ? (
+            <div className="admin-field">
+              <label htmlFor="quiz-class">Lớp học</label>
+              <SearchableSelect
+                id="quiz-class"
+                value={selectedClassId !== null ? String(selectedClassId) : ""}
+                onChange={(v) => setSelectedClassId(v ? Number(v) : null)}
+                options={classes.map((c) => ({ value: String(c.id), label: c.name }))}
+                placeholder={
+                  classes.length === 0
+                    ? isAdmin
+                      ? "-- Chưa có lớp học nào --"
+                      : "-- Bạn chưa được phân công lớp nào --"
+                    : "-- Chọn lớp --"
+                }
+              />
+            </div>
+          ) : (
+            <div className="admin-field">
+              <label htmlFor="quiz-course">Khoá học</label>
+              <SearchableSelect
+                id="quiz-course"
+                value={selectedCourseId !== null ? String(selectedCourseId) : ""}
+                onChange={(v) => setSelectedCourseId(v ? Number(v) : null)}
+                options={availableCourses.map((c) => ({ value: String(c.id), label: c.name }))}
+                placeholder={availableCourses.length === 0 ? "-- Chưa có khoá học nào --" : "-- Chọn khoá học --"}
+              />
+            </div>
+          )}
         </div>
+        {scope === "COURSE" && (
+          <p className="admin-hint">
+            Quiz theo khoá học sẽ áp dụng cho tất cả các lớp thuộc khoá học này.
+          </p>
+        )}
       </section>
-
-      {loadError && (
-        <div className="form-error" role="alert">
-          {loadError}
-        </div>
-      )}
-      {actionError && (
-        <div className="form-error" role="alert">
-          {actionError}
-        </div>
-      )}
 
       {isFormOpen && (
         <section className="admin-card">
           <h2>{editingId ? "Sửa quiz" : "Tạo quiz mới"}</h2>
-          <form className="admin-form" onSubmit={handleFormSubmit}>
+          <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
+            <FormErrors {...formFieldErrors} />
             <div className="admin-form-grid">
               <div className="admin-field">
                 <label htmlFor="quiz-title">Tiêu đề</label>
                 <input
-                  id="quiz-title"
+
                   type="text"
                   value={form.title}
-                  onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                  required
-                />
+                  {...formFieldErrors.fieldProps("title", "quiz-title")}
+                  onChange={(e) => {
+                    setForm((f) => ({ ...f, title: e.target.value }));
+                    formFieldErrors.clearError("title");
+                  }}
+                  required />
+
+                {formFieldErrors.errors.title && <p id={formFieldErrors.errorId("title")} className="field-error">{formFieldErrors.errors.title}</p>}
               </div>
               <div className="admin-field">
                 <label htmlFor="quiz-skill">Kỹ năng</label>
-                <select
+                <SearchableSelect
                   id="quiz-skill"
                   value={form.skillType}
-                  onChange={(e) => setForm((f) => ({ ...f, skillType: e.target.value as QuizSkillType }))}
-                >
-                  <option value="GRAMMAR">Ngữ pháp</option>
-                  <option value="VOCABULARY">Từ vựng</option>
-                  <option value="READING">Đọc hiểu</option>
-                </select>
+                  onChange={(v) => setForm((f) => ({ ...f, skillType: v as QuizSkillType }))}
+                  options={[
+                    { value: "GRAMMAR", label: "Ngữ pháp" },
+                    { value: "VOCABULARY", label: "Từ vựng" },
+                    { value: "READING", label: "Đọc hiểu" },
+                  ]}
+                  allowClear={false}
+                />
               </div>
               <div className="admin-field">
                 <label htmlFor="quiz-due-date">Hạn nộp (tuỳ chọn)</label>
@@ -373,13 +448,18 @@ export function QuizCreatePage() {
                     )}
                   </div>
                   <input
-                    id={`quiz-question-${qIdx}`}
+
                     type="text"
                     placeholder="Nội dung câu hỏi"
                     value={q.questionText}
-                    onChange={(e) => updateQuestionText(qIdx, e.target.value)}
-                    required
-                  />
+                    {...formFieldErrors.fieldProps(`question-${qIdx}`, `quiz-question-${qIdx}`)}
+                    onChange={(e) => {
+                      updateQuestionText(qIdx, e.target.value);
+                      formFieldErrors.clearError(`question-${qIdx}`);
+                    }}
+                    required />
+                  {formFieldErrors.errors[`question-${qIdx}`] && <p id={formFieldErrors.errorId(`question-${qIdx}`)} className="field-error">{formFieldErrors.errors[`question-${qIdx}`]}</p>}
+
 
                   <div className="quiz-choice-list">
                     {q.choices.map((c, cIdx) => (
@@ -395,9 +475,14 @@ export function QuizCreatePage() {
                           type="text"
                           placeholder={`Lựa chọn ${cIdx + 1}`}
                           value={c.choiceText}
-                          onChange={(e) => updateChoiceText(qIdx, cIdx, e.target.value)}
-                          required
-                        />
+                          {...formFieldErrors.fieldProps(`choice-${qIdx}-${cIdx}`)}
+                          onChange={(e) => {
+                            updateChoiceText(qIdx, cIdx, e.target.value);
+                            formFieldErrors.clearError(`choice-${qIdx}-${cIdx}`);
+                          }}
+                          required />
+                        {formFieldErrors.errors[`choice-${qIdx}-${cIdx}`] && <p id={formFieldErrors.errorId(`choice-${qIdx}-${cIdx}`)} className="field-error">{formFieldErrors.errors[`choice-${qIdx}-${cIdx}`]}</p>}
+
                         {q.choices.length > 2 && (
                           <button
                             type="button"
@@ -451,23 +536,31 @@ export function QuizCreatePage() {
         {isLoadingQuizzes ? (
           <LoadingIndicator />
         ) : quizzes.length === 0 ? (
-          <p className="admin-hint">Lớp này chưa có quiz nào.</p>
+          <p className="admin-hint">
+            {scope === "CLASS" ? "Lớp này chưa có quiz nào." : "Khoá học này chưa có quiz nào."}
+          </p>
         ) : (
           <div className="admin-table-wrap">
-            <table className="admin-table">
+            <DataTable className="admin-table" caption={<>Danh sách quiz ({quizzes.length})</>}>
               <thead>
                 <tr>
-                  <th>Tiêu đề</th>
-                  <th>Kỹ năng</th>
-                  <th>Hạn nộp</th>
-                  <th>Số câu hỏi</th>
-                  <th>Thao tác</th>
+                  <th scope="col">Tiêu đề</th>
+                  <th scope="col">Phạm vi</th>
+                  <th scope="col">Kỹ năng</th>
+                  <th scope="col">Hạn nộp</th>
+                  <th scope="col">Số câu hỏi</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {quizzes.map((quiz) => (
                   <tr key={quiz.id}>
                     <td>{quiz.title}</td>
+                    <td>
+                      <span className={`status-badge ${quiz.courseId ? "status-badge--info" : "status-badge--success"}`}>
+                        {quiz.courseId ? "Khoá học" : "Lớp học"}
+                      </span>
+                    </td>
                     <td>{SKILL_LABEL[quiz.skillType]}</td>
                     <td>{quiz.dueDate ? formatDateTime(quiz.dueDate) : "—"}</td>
                     <td className="num">{quiz.questions.length}</td>
@@ -493,7 +586,7 @@ export function QuizCreatePage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </DataTable>
           </div>
         )}
       </section>

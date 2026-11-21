@@ -1,26 +1,26 @@
 .toast-container {
   position: fixed;
-  top: 16px;
+  top: 0;
   right: 16px;
+  height: 60px; /* matches .app-header height so toasts sit level with it, not sagging below */
   z-index: 300;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: center;
+  gap: 10px;
   max-width: min(360px, calc(100vw - 32px));
 }
 
 .toast {
+  position: relative;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  border-left: 4px solid var(--toast-accent, var(--color-ink-soft));
-  background: var(--color-surface);
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
   color: var(--color-ink);
   font-size: 13.5px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.4;
   box-shadow: var(--shadow-sm);
   animation: toast-in 200ms ease;
@@ -37,24 +37,49 @@
   }
 }
 
-.toast-icon {
+.toast-icon-badge {
   flex-shrink: 0;
-  margin-top: 1px;
+  display: flex;
+}
+
+.toast-message {
+  padding-top: 1px;
+}
+
+.toast-close {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--toast-accent, var(--color-ink-soft));
+  color: var(--color-surface);
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
 }
 
 .toast--success {
   --toast-accent: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, var(--color-surface));
+  color: var(--color-success);
 }
 
-.toast--success .toast-icon {
+.toast--success .toast-icon-badge {
   color: var(--color-success);
 }
 
 .toast--error {
   --toast-accent: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+  color: var(--color-danger);
 }
 
-.toast--error .toast-icon {
+.toast--error .toast-icon-badge {
   color: var(--color-danger);
 }
 

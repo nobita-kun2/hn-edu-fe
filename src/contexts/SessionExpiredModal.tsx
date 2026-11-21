@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Modal } from "../components/common/Modal";
 import "./SessionExpiredModal.css";
 
 const SESSION_EXPIRED_MESSAGE = "Phiên làm việc đã hết hạn, vui lòng đăng nhập lại";
@@ -30,15 +31,13 @@ export function SessionExpiredModal() {
   if (!isOpen) return null;
 
   return (
-    <div className="session-expired-backdrop">
-      <div className="session-expired-panel" role="alertdialog" aria-modal="true">
-        <p className="session-expired-message">{SESSION_EXPIRED_MESSAGE}</p>
-        <div className="session-expired-actions">
-          <button type="button" className="admin-btn admin-btn--primary" onClick={handleConfirm}>
-            Xác nhận
-          </button>
-        </div>
+    <Modal title="Phiên làm việc đã hết hạn" dismissible={false} onClose={handleConfirm} className="session-expired-dialog">
+      <p className="session-expired-message">{SESSION_EXPIRED_MESSAGE}</p>
+      <div className="session-expired-actions">
+        <button autoFocus ref={button => { button?.setAttribute("autofocus", ""); }} type="button" className="admin-btn admin-btn--primary" onClick={handleConfirm}>
+          Xác nhận
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

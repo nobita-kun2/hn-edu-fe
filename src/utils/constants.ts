@@ -1,11 +1,11 @@
 export const ROLES = {
   ADMIN: "ADMIN",
-  TUTOR: "TUTOR",
+  TEACHER: "TEACHER",
   STUDENT: "STUDENT",
 } as const;
 
 export const ROLE_HOME_PATH: Record<string, string> = {
   [ROLES.ADMIN]: "/admin",
-  [ROLES.TUTOR]: "/tutor",
+  [ROLES.TEACHER]: "/tutor",
   [ROLES.STUDENT]: "/student",
 };

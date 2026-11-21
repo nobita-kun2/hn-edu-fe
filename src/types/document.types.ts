@@ -2,6 +2,7 @@ export type DocumentFileType = "PDF" | "IMAGE" | "MP3" | "VIDEO_LINK";
 
 export interface CourseDocument {
   id: number;
+  courseId?: number;
   classId?: number;
   scheduleId?: number;
   uploadedBy: number;
