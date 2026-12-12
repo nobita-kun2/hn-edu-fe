@@ -15,7 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import { classService } from "../../services/classService";
-import { scheduleService } from "../../services/scheduleService";
+import { scheduleService, type RescheduleRequest } from "../../services/scheduleService";
 import { adminUserService } from "../../services/adminUserService";
 import { registrationRequestService } from "../../services/registrationRequestService";
 import { programService } from "../../services/programService";
@@ -64,7 +64,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
 
 interface DashboardData {
   classes: ClassEntity[];
-  pendingSchedules: Schedule[];
+  pendingReschedules: RescheduleRequest[];
   upcomingSchedules: Schedule[];
   teachers: AdminUserResponse[];
   students: AdminUserResponse[];
@@ -77,7 +77,7 @@ interface DashboardData {
 async function loadDashboardData(): Promise<DashboardData> {
   const [
     classes,
-    pendingSchedules,
+    pendingReschedules,
     upcomingSchedules,
     teachers,
     students,
@@ -87,7 +87,7 @@ async function loadDashboardData(): Promise<DashboardData> {
     courses,
   ] = await Promise.all([
     classService.getClasses(),
-    scheduleService.getPending(),
+    scheduleService.getRescheduleRequests(),
     scheduleService.getUpcoming(),
     adminUserService.getUsers("TEACHER"),
     adminUserService.getUsers("STUDENT"),
@@ -99,7 +99,7 @@ async function loadDashboardData(): Promise<DashboardData> {
 
   return {
     classes,
-    pendingSchedules,
+    pendingReschedules,
     upcomingSchedules,
     teachers,
     students,
@@ -213,8 +213,8 @@ export function AdminDashboardPage() {
           <StatTile
             to="/admin/schedules"
             tone="warning"
-            label="Lịch dạy chờ duyệt"
-            value={data.pendingSchedules.length}
+            label="Đề xuất đổi lịch chờ duyệt"
+            value={data.pendingReschedules.length}
           />
           <StatTile
             to="/admin/tutors"
@@ -270,8 +270,8 @@ export function AdminDashboardPage() {
               <tbody>
                 {upcomingRows.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.className ?? "—"}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{s.className ?? "—"}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td>
                       {formatTime(s.startTime)}–{formatTime(s.endTime)}
                     </td>
@@ -294,9 +294,9 @@ export function AdminDashboardPage() {
           <h2>Cần duyệt</h2>
           <ul className="dashboard-approval-list">
             <li>
-              <span>Lịch dạy chờ duyệt</span>
+              <span>Đề xuất đổi lịch chờ duyệt</span>
               <span>
-                {data.pendingSchedules.length} · <Link to="/admin/schedules">Xem</Link>
+                {data.pendingReschedules.length} · <Link to="/admin/schedules">Xem</Link>
               </span>
             </li>
             <li>

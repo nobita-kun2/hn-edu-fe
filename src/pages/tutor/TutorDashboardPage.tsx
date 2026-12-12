@@ -10,7 +10,7 @@ import { quizService } from "../../services/quizService";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import type { ClassEntity, Schedule, ScheduleStatus } from "../../types/class.types";
 import type { Quiz } from "../../types/quiz.types";
-import { compareSchedules, formatDate, formatTime } from "../../utils/format";
+import { compareSchedules, formatDate, formatTime, isScheduleInProgress } from "../../utils/format";
 
 const SCHEDULE_STATUS_LABEL: Record<ScheduleStatus, string> = {
   PENDING_APPROVAL: "Chờ duyệt",
@@ -57,15 +57,15 @@ async function loadDashboardData(): Promise<DashboardData> {
   }
 
   const rows = await mapConcurrent(classes, async (c) => Promise.all([
-    scheduleService.getByClass(c.id), quizService.getQuizzesByClass(c.id),
+    scheduleService.getMyRescheduleRequests(c.id), quizService.getQuizzesByClass(c.id),
   ]), 2);
-  const schedulesPerClass = rows.map(row => row[0]);
+  const reschedulesPerClass = rows.map(row => row[0]);
   const quizzesPerClass = rows.map(row => row[1]);
 
   const pendingByClass = classes
     .map((cls, i) => ({
       cls,
-      pendingCount: schedulesPerClass[i].filter((s) => s.status === "PENDING_APPROVAL").length,
+      pendingCount: reschedulesPerClass[i].length,
     }))
     .filter((p) => p.pendingCount > 0);
 
@@ -196,7 +196,7 @@ export function TutorDashboardPage() {
       <section className="admin-card">
         <h2>Cần xử lý</h2>
         <div className="stat-grid">
-          <StatTile to="/tutor/classes" tone="warning" label="Yêu cầu lịch chờ duyệt" value={totalPending} />
+          <StatTile to="/tutor/classes" tone="warning" label="Đề xuất đổi lịch chờ duyệt" value={totalPending} />
         </div>
       </section>
 
@@ -216,7 +216,16 @@ export function TutorDashboardPage() {
 
       <div className="dashboard-split">
         <section className="admin-card">
-          <h2>Lịch dạy sắp tới</h2>
+          <div className="admin-page-header dashboard-schedule-header">
+            <h2>Lịch dạy sắp tới</h2>
+            <Link to="/tutor/classes" className="admin-btn admin-btn--neutral dashboard-schedule-link">
+              Xem tất cả
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-7-7 7 7-7 7" stroke="currentColor" strokeWidth="2"
+                  strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </Link>
+          </div>
           {upcomingRows.length === 0 ? (
             <p className="admin-hint">Chưa có lịch dạy sắp tới.</p>
           ) : (
@@ -232,14 +241,18 @@ export function TutorDashboardPage() {
               <tbody>
                 {upcomingRows.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.className ?? "—"}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">
+                      <Link to={`/tutor/sessions/${s.id}`}>
+                        {s.className ?? "Chi tiết buổi học"}
+                      </Link>
+                    </td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td>
                       {formatTime(s.startTime)}–{formatTime(s.endTime)}
                     </td>
                     <td>
                       <span className={`status-badge ${SCHEDULE_STATUS_BADGE_CLASS[s.status]}`}>
-                        {SCHEDULE_STATUS_LABEL[s.status]}
+                        {isScheduleInProgress(s) ? "Đang diễn ra" : SCHEDULE_STATUS_LABEL[s.status]}
                       </span>
                     </td>
                   </tr>
@@ -247,13 +260,10 @@ export function TutorDashboardPage() {
               </tbody>
             </DataTable>
           )}
-          <Link to="/tutor/classes" className="admin-hint">
-            Xem tất cả →
-          </Link>
         </section>
 
         <section className="admin-card">
-          <h2>Yêu cầu chờ duyệt theo lớp</h2>
+          <h2>Đề xuất đổi lịch theo lớp</h2>
           {data.pendingByClass.length === 0 ? (
             <p className="admin-hint">Không có yêu cầu nào đang chờ duyệt.</p>
           ) : (

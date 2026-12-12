@@ -1,7 +1,7 @@
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { classService } from "../../services/classService";
 import { scheduleService } from "../../services/scheduleService";
@@ -14,7 +14,7 @@ import { BackButton } from "../../components/common/BackButton";
 import { useToast } from "../../hooks/useToast";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import type { ClassEntity, Schedule, SchedulePayload, ScheduleStatus } from "../../types/class.types";
-import { formatCurrency, formatDate, formatTime } from "../../utils/format";
+import { formatCurrency, formatDate, formatTime, isScheduleInProgress, isScheduleUpcoming, toIsoDate } from "../../utils/format";
 
 const STATUS_LABEL: Record<ScheduleStatus, string> = {
   PENDING_APPROVAL: "Chờ duyệt",
@@ -38,7 +38,7 @@ function getErrorMessage(err: unknown, fallback: string): string {
     : fallback;
 }
 
-const emptyForm = { sessionDate: "", startTime: "", endTime: "", note: "" };
+const emptyForm = { sessionDate: "", startTime: "", endTime: "", reason: "" };
 
 export function TutorClassSchedulePage() {
   const { showToast } = useToast();
@@ -52,7 +52,8 @@ export function TutorClassSchedulePage() {
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
   const [docsScheduleId, setDocsScheduleId] = useState<number | null>(null);
 
-  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [requestTarget, setRequestTarget] = useState<Schedule | null>(null);
+  const [pendingRescheduleIds, setPendingRescheduleIds] = useState<Set<number>>(new Set());
   const [form, setForm] = useState(emptyForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const formFieldErrors = useFieldErrors();
@@ -60,12 +61,14 @@ export function TutorClassSchedulePage() {
   const loadData = useCallback(async () => {
     setLoadError(null);
     try {
-      const [classDetail, classSchedules] = await Promise.all([
+      const [classDetail, classSchedules, reschedules] = await Promise.all([
         classService.getClassById(classId),
         scheduleService.getByClass(classId),
+        scheduleService.getMyRescheduleRequests(classId),
       ]);
       setCls(classDetail);
       setSchedules(classSchedules);
+      setPendingRescheduleIds(new Set(reschedules.map(request => request.scheduleId)));
     } catch (err) {
       setLoadError(getErrorMessage(err, "Không tải được thông tin lớp học. Vui lòng thử lại."));
     } finally {
@@ -88,10 +91,11 @@ export function TutorClassSchedulePage() {
     }
   }
 
-  function openRequestForm() {
-    setForm(emptyForm);
+  function openRequestForm(schedule: Schedule) {
+    setForm({ sessionDate: toIsoDate(formatDate(schedule.sessionDate)), startTime: formatTime(schedule.startTime),
+      endTime: formatTime(schedule.endTime), reason: "" });
     formFieldErrors.clearAll();
-    setIsFormOpen(true);
+    setRequestTarget(schedule);
   }
 
   async function handleFormSubmit(e: FormEvent<HTMLFormElement>) {
@@ -111,22 +115,32 @@ export function TutorClassSchedulePage() {
       formFieldErrors.setError("endTime", "Vui lòng chọn giờ kết thúc.");
       hasError = true;
     }
-    if (hasError) return;
+    if (!form.reason.trim()) {
+      formFieldErrors.setError("reason", "Vui lòng nhập lý do đổi lịch.");
+      hasError = true;
+    }
+    if (form.startTime && form.endTime && form.startTime >= form.endTime) {
+      formFieldErrors.setError("endTime", "Giờ kết thúc phải sau giờ bắt đầu.");
+      hasError = true;
+    }
+    if (hasError || !requestTarget) return;
 
     setIsSubmitting(true);
 
-    const payload: SchedulePayload = {
+    const payload: SchedulePayload & { reason: string } = {
       sessionDate: form.sessionDate,
       startTime: form.startTime,
       endTime: form.endTime,
-      note: form.note || undefined,
+      reason: form.reason.trim(),
     };
 
     try {
-      await scheduleService.requestSchedule(classId, payload);
-      setIsFormOpen(false);
+      await scheduleService.requestReschedule(requestTarget.id, payload);
+      setRequestTarget(null);
       await loadData();
-      showToast("Đã gửi yêu cầu xếp lịch, chờ Admin duyệt.");
+      showToast("Đã gửi đề xuất đổi lịch, chờ admin duyệt.");
+    } catch {
+      // The API client displays the error and the form retains the draft.
     } finally {
       setIsSubmitting(false);
     }
@@ -163,17 +177,14 @@ export function TutorClassSchedulePage() {
             Học phí: {formatCurrency(cls.tuitionFee)} · Sĩ số: {cls.currentStudents}/{cls.maxStudents}
           </p>
         </div>
-        {cls.status === "ACTIVE" && (
-          <button type="button" className="admin-btn admin-btn--primary" onClick={openRequestForm}>
-            + Đề xuất lịch dạy
-          </button>
-        )}
       </div>
 
-      {isFormOpen && (
-        <section className="admin-card">
-          <h2>Đề xuất lịch dạy mới</h2>
-          <p className="admin-hint">Yêu cầu sẽ ở trạng thái "Chờ duyệt" cho tới khi Admin duyệt.</p>
+      {requestTarget && (
+        <Modal title="Đề xuất đổi lịch" dismissible={!isSubmitting} onClose={() => setRequestTarget(null)}>
+          <p className="admin-hint">
+            Lịch hiện tại: {formatDate(requestTarget.sessionDate)} · {formatTime(requestTarget.startTime)}–{formatTime(requestTarget.endTime)}.
+            Ngày giờ chỉ thay đổi sau khi admin duyệt.
+          </p>
           <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
             <FormErrors {...formFieldErrors} />
             <div className="admin-form-grid">
@@ -219,15 +230,15 @@ export function TutorClassSchedulePage() {
 
                 {formFieldErrors.errors.endTime && <p id={formFieldErrors.errorId("endTime")} className="field-error">{formFieldErrors.errors.endTime}</p>}
               </div>
-              <div className="admin-field">
-                <label htmlFor="req-schedule-note">Ghi chú</label>
-                <input
-                  id="req-schedule-note"
-                  type="text"
-                  value={form.note}
-                  onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-                />
-              </div>
+            </div>
+            <div className="admin-field">
+              <label htmlFor="req-schedule-reason">Lý do đổi lịch</label>
+              <textarea {...formFieldErrors.fieldProps("reason", "req-schedule-reason")} required
+                rows={3} maxLength={500} value={form.reason} onChange={(event) => {
+                  setForm(current => ({ ...current, reason: event.target.value }));
+                  formFieldErrors.clearError("reason");
+                }} />
+              {formFieldErrors.errors.reason && <p id={formFieldErrors.errorId("reason")} className="field-error">{formFieldErrors.errors.reason}</p>}
             </div>
 
             <div className="admin-form-actions">
@@ -237,13 +248,13 @@ export function TutorClassSchedulePage() {
               <button
                 type="button"
                 className="admin-btn admin-btn--neutral"
-                onClick={() => setIsFormOpen(false)}
+                disabled={isSubmitting} onClick={() => setRequestTarget(null)}
               >
                 Huỷ
               </button>
             </div>
           </form>
-        </section>
+        </Modal>
       )}
 
       <section className="admin-card">
@@ -265,7 +276,7 @@ export function TutorClassSchedulePage() {
               <tbody>
                 {schedules.map((s) => (
                   <tr key={s.id}>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key"><Link to={`/tutor/sessions/${s.id}`}>{formatDate(s.sessionDate)}</Link></td>
                     <td className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>
@@ -277,9 +288,15 @@ export function TutorClassSchedulePage() {
                         </svg>
                         {STATUS_LABEL[s.status]}
                       </span>
+                      {pendingRescheduleIds.has(s.id) && (
+                        <p className="status-badge status-badge--warning">Chờ duyệt đổi lịch</p>
+                      )}
                     </td>
                     <td>
                       <div className="admin-actions">
+                        <Link className="admin-btn admin-btn--primary" to={`/tutor/sessions/${s.id}`}>
+                          {isScheduleInProgress(s) ? "Vào buổi học" : "Chi tiết buổi học"}
+                        </Link>
                         <button
                           type="button"
                           className="admin-btn admin-btn--neutral"
@@ -287,6 +304,11 @@ export function TutorClassSchedulePage() {
                         >
                           Học liệu
                         </button>
+                        {cls.status !== "CLOSED" && isScheduleUpcoming(s) && !pendingRescheduleIds.has(s.id) && (
+                          <button type="button" className="admin-btn admin-btn--neutral" onClick={() => openRequestForm(s)}>
+                            Đề xuất đổi lịch
+                          </button>
+                        )}
                         {s.status === "SCHEDULED" && (
                           <button
                             type="button"

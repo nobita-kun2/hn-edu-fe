@@ -15,6 +15,7 @@ interface DocumentListProps {
   classId?: number;
   scheduleId?: number;
   canManage: boolean;
+  initialDocuments?: CourseDocument[];
 }
 
 const FILE_TYPE_LABEL: Record<DocumentFileType, string> = {
@@ -52,11 +53,11 @@ function AudioPlayerItem({ id }: { id: number }) {
   return <audio controls className="doc-audio-player" src={blobUrl} />;
 }
 
-export function DocumentList({ courseId, classId, scheduleId, canManage }: DocumentListProps) {
+export function DocumentList({ courseId, classId, scheduleId, canManage, initialDocuments }: DocumentListProps) {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const [documents, setDocuments] = useState<CourseDocument[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [documents, setDocuments] = useState<CourseDocument[]>(initialDocuments ?? []);
+  const [isLoading, setIsLoading] = useState(initialDocuments === undefined);
   const [isUploading, setIsUploading] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [linkForm, setLinkForm] = useState({ fileName: "", url: "" });
@@ -82,8 +83,8 @@ export function DocumentList({ courseId, classId, scheduleId, canManage }: Docum
   }, [courseId, classId, scheduleId]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    if (!initialDocuments) void loadData();
+  }, [initialDocuments, loadData]);
 
   useEffect(() => {
     return () => {

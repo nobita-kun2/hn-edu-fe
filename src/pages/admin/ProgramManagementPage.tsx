@@ -1,8 +1,12 @@
+import { TablePagination } from "../../components/common/TablePagination";
+import { useListPage } from "../../hooks/useListPage";
+import { AdminListFilters } from "./AdminListFilters";
+import { homepageFilterOptions } from "./homepageFilterOptions";
+import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { isAxiosError } from "axios";
-import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
@@ -12,11 +16,12 @@ import { formatDateTime } from "../../utils/format";
 
 const emptyForm = { name: "", description: "", visibleOnHomepage: true };
 
+const emptyFilters = { query: "", homepage: "" };
+
 export function ProgramManagementPage() {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const [programs, setPrograms] = useState<Program[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [filters, setFilters] = useState(emptyFilters);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -24,18 +29,6 @@ export function ProgramManagementPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
   const formFieldErrors = useFieldErrors();
-
-  const loadData = useCallback(async () => {
-    try {
-      setPrograms(await programService.getPrograms());
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   function openCreateForm() {
     setEditingId(null);
@@ -77,7 +70,7 @@ export function ProgramManagementPage() {
         await programService.createProgram(payload);
       }
       setIsFormOpen(false);
-      await loadData();
+      programPage.refresh();
       showToast(editingId ? "Đã cập nhật chương trình đào tạo." : "Đã tạo chương trình đào tạo mới.");
     } finally {
       setIsSubmitting(false);
@@ -94,7 +87,7 @@ export function ProgramManagementPage() {
     setPendingActionId(id);
     try {
       await programService.deleteProgram(id);
-      await loadData();
+      programPage.refresh();
       showToast("Đã xoá chương trình đào tạo.");
     } catch (error) {
       // Keep the existing row when the backend rejects a dependent deletion.
@@ -106,14 +99,10 @@ export function ProgramManagementPage() {
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="admin-page">
-        <h1>Quản lý Chương trình đào tạo</h1>
-        <LoadingIndicator />
-      </div>
-    );
-  }
+  const programPage = useListPage<Program>("/programs/get-list-program", {
+    query: filters.query.trim(),
+    visibleOnHomepage: filters.homepage ? String(filters.homepage === "visible") : "",
+  });
 
   return (
     <div className="admin-page">
@@ -129,7 +118,7 @@ export function ProgramManagementPage() {
           <h2>{editingId ? "Sửa chương trình đào tạo" : "Tạo chương trình đào tạo mới"}</h2>
           <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
             <FormErrors {...formFieldErrors} />
-            <div className="admin-form-grid">
+            <div className="admin-form-grid admin-program-form-grid">
               <div className="admin-field">
                 <label htmlFor="program-name">Tên chương trình</label>
                 <input
@@ -149,9 +138,9 @@ export function ProgramManagementPage() {
 
               <div className="admin-field">
                 <label htmlFor="program-description">Mô tả</label>
-                <input
+                <textarea
                   id="program-description"
-                  type="text"
+                  rows={3}
                   value={form.description}
                   onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                 />
@@ -187,54 +176,73 @@ export function ProgramManagementPage() {
       )}
 
       <section className="admin-card">
-        <h2>Danh sách chương trình đào tạo ({programs.length})</h2>
-        <div className="admin-table-wrap">
-          <DataTable className="admin-table" caption={<>Danh sách chương trình đào tạo ({programs.length})</>}>
-            <thead>
-              <tr>
-                <th scope="col">Tên chương trình</th>
-                <th scope="col">Mô tả</th>
-                <th scope="col">Trang chủ</th>
-                <th scope="col">Ngày tạo</th>
-                <th scope="col">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {programs.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.name}</td>
-                  <td>{p.description || "—"}</td>
-                  <td>
-                    <span
-                      className={`status-badge ${p.visibleOnHomepage ? "status-badge--success" : "status-badge--danger"}`}
-                    >
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                      </svg>
-                      {p.visibleOnHomepage ? "Hiển thị" : "Đã ẩn"}
-                    </span>
-                  </td>
-                  <td>{formatDateTime(p.createdAt)}</td>
-                  <td>
-                    <div className="admin-actions">
-                      <button type="button" className="admin-btn admin-btn--neutral" onClick={() => openEditForm(p)}>
-                        Sửa
-                      </button>
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn--danger"
-                        disabled={pendingActionId === p.id}
-                        onClick={() => handleDelete(p.id)}
-                      >
-                        Xoá
-                      </button>
-                    </div>
-                  </td>
+        <h2>Danh sách chương trình đào tạo ({programPage.total})</h2>
+        <AdminListFilters label="Tìm theo tên chương trình" query={filters.query}
+          onQueryChange={(query) => setFilters({ ...filters, query })}
+          onReset={() => setFilters(emptyFilters)} count={programPage.total}>
+          <div className="admin-field">
+            <label htmlFor="program-homepage">Hiển thị trên trang chủ</label>
+            <SearchableSelect id="program-homepage" aria-label="Hiển thị trên trang chủ" placeholder="Tất cả"
+              value={filters.homepage} options={homepageFilterOptions}
+              onChange={(homepage) => setFilters({ ...filters, homepage })} />
+          </div>
+        </AdminListFilters>
+        {programPage.loading ? (
+          <p className="admin-hint">Đang tải danh sách…</p>
+        ) : programPage.error ? (
+          <button type="button" className="admin-btn admin-btn--neutral" onClick={programPage.refresh}>Tải lại danh sách</button>
+        ) : programPage.total === 0 ? (
+          <p className="admin-hint">Không có kết quả phù hợp.</p>
+        ) : (
+          <div className="admin-table-wrap">
+            <DataTable className="admin-table" caption={<>Danh sách chương trình đào tạo ({programPage.total})</>}>
+              <thead>
+                <tr>
+                  <th scope="col">Tên chương trình</th>
+                  <th scope="col">Mô tả</th>
+                  <th scope="col">Trang chủ</th>
+                  <th scope="col">Ngày tạo</th>
+                  <th scope="col">Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </DataTable>
-        </div>
+              </thead>
+              <tbody>
+                {programPage.items.map((p) => (
+                  <tr key={p.id}>
+                    <td className="admin-table-cell--key">{p.name}</td>
+                    <td className="admin-table-cell--wrap">{p.description || "—"}</td>
+                    <td>
+                      <span
+                        className={`status-badge ${p.visibleOnHomepage ? "status-badge--success" : "status-badge--danger"}`}
+                      >
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                        </svg>
+                        {p.visibleOnHomepage ? "Hiển thị" : "Đã ẩn"}
+                      </span>
+                    </td>
+                    <td>{formatDateTime(p.createdAt)}</td>
+                    <td>
+                      <div className="admin-actions">
+                        <button type="button" className="admin-btn admin-btn--neutral" onClick={() => openEditForm(p)}>
+                          Sửa
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-btn admin-btn--danger"
+                          disabled={pendingActionId === p.id}
+                          onClick={() => handleDelete(p.id)}
+                        >
+                          Xoá
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          </div>
+        )}
+        <TablePagination label="Phân trang chương trình đào tạo" {...programPage} />
       </section>
     </div>
   );

@@ -59,6 +59,25 @@ p {
   margin: 0;
 }
 
+a, u {
+  text-decoration: none;
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  table > tbody > tr:hover > :is(th, td) {
+    background-color: color-mix(in srgb, var(--color-ink) 8%, transparent);
+  }
+}
+
 code {
   font-family: var(--font-mono);
   display: inline-flex;

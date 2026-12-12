@@ -1,0 +1,115 @@
+.table-pagination {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+  font-size: 13.5px;
+}
+
+.table-pagination-pages,
+.table-pagination-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.table-pagination-pages {
+  flex-wrap: wrap;
+}
+
+.table-pagination-size {
+  justify-self: end;
+}
+
+.table-pagination-size .searchable-select {
+  flex: none;
+  inline-size: max-content;
+  min-inline-size: 4.5rem;
+}
+
+.table-pagination-size .searchable-select-trigger {
+  padding-inline-end: 2.125rem;
+  text-overflow: clip;
+}
+
+.table-pagination-size .searchable-select-popover {
+  top: auto;
+  bottom: calc(100% + 6px);
+  min-inline-size: 132px;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.table-pagination-pages button {
+  display: grid;
+  place-items: center;
+  min-inline-size: 36px;
+  min-block-size: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.table-pagination-pages button:hover:not(:disabled, [aria-current], [aria-disabled]) {
+  background: var(--color-surface-muted);
+}
+
+.table-pagination-pages button[aria-current="page"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-ink);
+  font-weight: 600;
+}
+
+.table-pagination-pages button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.table-pagination-pages button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.table-pagination-pages svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 900px) {
+  .table-pagination {
+    grid-template-columns: 1fr auto;
+  }
+
+  .table-pagination-pages {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: center;
+  }
+
+  .table-pagination-size {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .table-pagination-size .searchable-select-trigger {
+    min-block-size: 44px;
+  }
+
+  .table-pagination-pages button {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

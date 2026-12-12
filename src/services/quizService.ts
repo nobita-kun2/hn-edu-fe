@@ -23,9 +23,9 @@ export const quizService = {
   getQuizById: (id: number) =>
     api.get<ApiResponse<Quiz>>(`/quizzes/get-quiz?quizId=${id}`).then((res) => res.data.result),
 
-  createQuiz: (classId: number, payload: QuizPayload) =>
+  createQuiz: (classId: number, payload: QuizPayload, scheduleId?: number) =>
     api
-      .post<ApiResponse<Quiz>>(`/quizzes/create-class-quiz?classId=${classId}`, toRequestPayload(payload))
+      .post<ApiResponse<Quiz>>("/quizzes/create-class-quiz", toRequestPayload(payload), { params: { classId, scheduleId } })
       .then((res) => res.data.result),
 
   createQuizForCourse: (courseId: number, payload: QuizPayload) =>

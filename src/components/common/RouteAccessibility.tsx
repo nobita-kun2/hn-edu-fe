@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 
 const titles: Record<string, string> = {
+  "/khoa-hoc/:id": "Chi tiết khóa học",
   "/": "Trung tâm Anh ngữ", "/login": "Đăng nhập", "/profile": "Hồ sơ cá nhân",
   "/forgot-password": "Quên mật khẩu", "/reset-password": "Đặt lại mật khẩu",
   "/admin": "Dashboard quản trị", "/tutor": "Dashboard giáo viên", "/student": "Dashboard học viên",
@@ -12,6 +13,7 @@ const titles: Record<string, string> = {
   "/admin/testimonials": "Lời chia sẻ trang chủ",
   "/admin/certificates": "Chứng chỉ", "/admin/quizzes/new": "Soạn quiz",
   "/tutor/classes": "Lớp đang dạy", "/tutor/classes/:id": "Lịch lớp đang dạy",
+  "/tutor/sessions/:id": "Chi tiết buổi học",
   "/tutor/quizzes/new": "Soạn quiz", "/tutor/quizzes/results": "Kết quả quiz",
   "/tutor/chatbot": "Trợ giảng",
   "/student/classes": "Lớp học của tôi", "/student/classes/:id/quizzes": "Quiz của lớp",

@@ -169,34 +169,6 @@ export function AdminClassSchedulePage() {
     }
   }
 
-  async function handleApprove(scheduleId: number) {
-    setPendingActionId(scheduleId);
-    try {
-      await scheduleService.approve(scheduleId);
-      await loadData();
-      showToast("Đã duyệt lịch dạy.");
-    } finally {
-      setPendingActionId(null);
-    }
-  }
-
-  async function handleReject(scheduleId: number) {
-    const ok = await confirm({
-      message: "Từ chối yêu cầu xếp lịch này?",
-      confirmText: "Từ chối",
-      danger: true,
-    });
-    if (!ok) return;
-    setPendingActionId(scheduleId);
-    try {
-      await scheduleService.reject(scheduleId);
-      await loadData();
-      showToast("Đã từ chối lịch dạy.");
-    } finally {
-      setPendingActionId(null);
-    }
-  }
-
   if (isLoading) {
     return (
       <div className="admin-page">
@@ -330,7 +302,7 @@ export function AdminClassSchedulePage() {
               <tbody>
                 {schedules.map((s) => (
                   <tr key={s.id}>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>
@@ -352,26 +324,6 @@ export function AdminClassSchedulePage() {
                         >
                           Học liệu
                         </button>
-                        {s.status === "PENDING_APPROVAL" && (
-                          <>
-                            <button
-                              type="button"
-                              className="admin-btn admin-btn--success"
-                              disabled={pendingActionId === s.id}
-                              onClick={() => handleApprove(s.id)}
-                            >
-                              Duyệt
-                            </button>
-                            <button
-                              type="button"
-                              className="admin-btn admin-btn--danger"
-                              disabled={pendingActionId === s.id}
-                              onClick={() => handleReject(s.id)}
-                            >
-                              Từ chối
-                            </button>
-                          </>
-                        )}
                         {s.status === "SCHEDULED" && (
                           <>
                             <button
@@ -427,8 +379,8 @@ export function AdminClassSchedulePage() {
               <tbody>
                 {cls.students.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.fullName}</td>
-                    <td>{s.username}</td>
+                    <td className="admin-table-cell--key">{s.fullName}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{s.username}</td>
                     <td>{s.phone || "—"}</td>
                   </tr>
                 ))}

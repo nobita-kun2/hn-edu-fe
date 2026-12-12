@@ -1,13 +1,13 @@
 import { Modal } from "../../components/common/Modal";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
-import { useAuth } from "../../hooks/useAuth";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
 import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { UserAvatar } from "../../components/common/UserAvatar";
-import { ROLE_HOME_PATH } from "../../utils/constants";
+import { LandingHeader } from "./LandingHeader";
+import { courseTone } from "./courseTone";
 import { toYoutubeEmbedUrl } from "../../utils/youtube";
 import { registrationRequestService } from "../../services/registrationRequestService";
 import { programService } from "../../services/programService";
@@ -22,13 +22,11 @@ import type { PublicTeacherResponse } from "../../types/user.types";
 import type { PublicStats } from "../../types/stats.types";
 
 import "./LandingPage.css";
-const logo = "/brand-logo.webp";
 
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const TEACHER_TONES = ["a", "b", "c", "d"] as const;
-const PROGRAM_TONES = ["a", "d", "b", "c"] as const;
 
 function TeacherCarousel({ teachers }: { teachers: PublicTeacherResponse[] }) {
   const [selected, setSelected] = useState<PublicTeacherResponse | null>(null);
@@ -236,7 +234,10 @@ function LandingCarousel({ id, label, count, children }: {
           aria-controls={`${id}-track`}
           aria-disabled={direction < 0 ? page === 0 : page === stops.length - 1}
           onClick={() => goTo((pendingPage.current ?? page) + direction)}>
-          {direction < 0 ? "‹" : "›"}
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d={direction < 0 ? "M11.5 4 6.5 9l5 5" : "M6.5 4l5 5-5 5"}
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
       ))}
       <ul id={`${id}-track`} className="teacher-grid" ref={trackRef} tabIndex={hasPages ? 0 : undefined}
@@ -266,12 +267,8 @@ function LandingCarousel({ id, label, count, children }: {
 }
 
 export function LandingPage() {
-  const { theme, toggleTheme } = useTheme();
-  const isDark = theme === "dark";
-  const { user, isTokenValid, logout } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const isLoggedIn = Boolean(user) && isTokenValid();
+  const { theme } = useTheme();
+  const { hash } = useLocation();
 
   const [programs, setPrograms] = useState<Program[]>([]);
   const [courses, setCourses] = useState<PublicCourseResponse[]>([]);
@@ -289,6 +286,7 @@ export function LandingPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [programId, setProgramId] = useState("");
+  const [preferredTeacherId, setPreferredTeacherId] = useState("");
   const { errors: fieldErrors, setError: setFieldError, clearError: clearFieldError, clearAll: clearFieldErrors, fieldProps, errorId, fieldId, revision } =
     useFieldErrors();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -323,21 +321,10 @@ export function LandingPage() {
   }, []);
 
   useEffect(() => {
-    if (location.hash === "#enroll") {
-      document.getElementById("enroll")?.scrollIntoView({ behavior: "smooth" });
+    if (hash === "#enroll" || hash === "#courses" || hash === "#teachers" || hash === "#testimonials") {
+      document.getElementById(hash.slice(1))?.scrollIntoView();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  function handleAccountClick() {
-    if (user && isTokenValid()) {
-      navigate(ROLE_HOME_PATH[user.role] ?? "/");
-      return;
-    }
-    // Token expired while the user was on this page — clear the stale session.
-    logout();
-    navigate("/login");
-  }
+  }, [hash, courses.length, teachers.length, testimonials.length]);
 
   async function handleEnrollSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -374,12 +361,14 @@ export function LandingPage() {
         phone,
         role: enrollRole,
         programId: programId ? Number(programId) : undefined,
+        preferredTeacherId: enrollRole === "STUDENT" && preferredTeacherId ? Number(preferredTeacherId) : undefined,
       });
       setSubmittedEmail(email);
       setFullName("");
       setPhone("");
       setEmail("");
       setProgramId("");
+      setPreferredTeacherId("");
     } catch {
       // The API interceptor announces server errors; retain the entered values.
     } finally {
@@ -389,55 +378,7 @@ export function LandingPage() {
 
   return (
     <div className="landing-page" data-theme={theme}>
-      <header>
-        <div className="wrap nav">
-          <div className="brand">
-            <span className="brand-mark">
-              <img src={logo} alt="" />
-            </span>
-            HNEdu
-          </div>
-          <nav className="nav-links">
-            <a href="#courses">Khoá học</a>
-            {teachers.length > 0 && <a href="#teachers">Giáo viên</a>}
-            {testimonials.length > 0 && <a href="#testimonials">Chia sẻ</a>}
-          </nav>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <button
-              className="theme-toggle"
-              type="button"
-              aria-label="Chuyển giao diện sáng/tối"
-              title="Chuyển giao diện sáng/tối"
-              onClick={toggleTheme}
-            >
-              {isDark ? (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-                  <path d="M20 14.5A8.5 8.5 0 119.5 4a7 7 0 1010.5 10.5Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                </svg>
-              ) : (
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
-                  <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="2" />
-                  <path d="M12 2.5V5M12 19V21.5M4.2 4.2L6 6M18 18L19.8 19.8M2.5 12H5M19 12H21.5M4.2 19.8L6 18M18 6L19.8 4.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-              )}
-            </button>
-            {isLoggedIn && user ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                style={{ padding: "10px 20px", fontSize: 14 }}
-                onClick={handleAccountClick}
-              >
-                Xin chào {user.fullName}
-              </button>
-            ) : (
-              <Link className="btn btn-primary" to="/login" style={{ padding: "10px 20px", fontSize: 14 }}>
-                Đăng nhập
-              </Link>
-            )}
-          </div>
-        </div>
-      </header>
+      <LandingHeader showTeachers={teachers.length > 0} showTestimonials={testimonials.length > 0} />
 
       <main>
         <section className="hero">
@@ -521,10 +462,10 @@ export function LandingPage() {
               </div>
 
               {Array.from(new Map(courses.map((c) => [c.programId, c.programName]))).map(
-                ([programId, programName], i) => {
+                ([programId, programName]) => {
                   const programCourses = courses.filter((c) => c.programId === programId);
                   const programDesc = programs.find((p) => p.id === programId)?.description;
-                  const tone = PROGRAM_TONES[i % PROGRAM_TONES.length];
+                  const tone = courseTone(programId);
                   return (
                     <div className="track" key={programId}>
                       <div className="track-title">
@@ -534,11 +475,14 @@ export function LandingPage() {
                       {programDesc && <p className="track-desc">{programDesc}</p>}
                       <div className="card-grid">
                         {programCourses.map((c) => (
-                          <div className={`course-card clay clay--${tone}`} key={c.id}>
+                          <Link className={`course-card clay clay--${tone}`} key={c.id} to={`/khoa-hoc/${c.id}`}>
                             <h4>{c.name}</h4>
                             {c.description && <p className="meta">{c.description}</p>}
                             <span className="chip">{c.activeClassCount ?? 0} lớp đang hoạt động</span>
-                          </div>
+                            {c.upcomingClassCount > 0 && (
+                              <span className="chip">{c.upcomingClassCount} lớp sắp khai giảng</span>
+                            )}
+                          </Link>
                         ))}
                       </div>
                     </div>
@@ -584,7 +528,10 @@ export function LandingPage() {
                 <div className="enroll-field">
                   <label htmlFor="enroll-role">Vai trò đăng ký</label>
                   <SearchableSelect id="enroll-role" value={enrollRole} disabled={isSubmitting}
-                    onChange={v => setEnrollRole(v as RegistrationRole)} allowClear={false}
+                    onChange={v => {
+                      setEnrollRole(v as RegistrationRole);
+                      setPreferredTeacherId("");
+                    }} allowClear={false}
                     options={[{ value: "STUDENT", label: "Học sinh / Phụ huynh" }, { value: "TEACHER", label: "Giáo viên" }]} />
                 </div>
                 <div className="enroll-field">
@@ -616,6 +563,16 @@ export function LandingPage() {
                     options={programs.map(p => ({ value: String(p.id), label: p.name }))} />
                   {fieldErrors.programId && <p id={errorId("programId")} className="field-error">{fieldErrors.programId}</p>}
                 </div>
+                {enrollRole === "STUDENT" && (
+                  <div className="enroll-field">
+                    <label htmlFor="enroll-teacher">Giáo viên mong muốn</label>
+                    <SearchableSelect id="enroll-teacher" value={preferredTeacherId}
+                      disabled={isSubmitting || teachers.length === 0}
+                      placeholder="Chưa có lựa chọn"
+                      onChange={setPreferredTeacherId}
+                      options={teachers.map(teacher => ({ value: String(teacher.id), label: teacher.fullName }))} />
+                  </div>
+                )}
                 <button className="btn btn-primary" type="submit" aria-disabled={isSubmitting} aria-busy={isSubmitting}>
                   {isSubmitting ? "Đang gửi..." : enrollRole === "TEACHER" ? "Đăng ký giảng dạy" : "Giữ chỗ học thử ngay"}
                 </button>

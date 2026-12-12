@@ -346,10 +346,10 @@ export function CertificateManagementPage() {
               <tbody>
                 {certificates.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.certificateNumber}</td>
-                    <td>{c.studentName}</td>
-                    <td>{c.className}</td>
-                    <td>{c.courseName}</td>
+                    <td className="admin-table-cell--key">{c.certificateNumber}</td>
+                    <td className="admin-table-cell--key">{c.studentName}</td>
+                    <td className="admin-table-cell--key">{c.className}</td>
+                    <td className="admin-table-cell--key">{c.courseName}</td>
                     <td>{formatDateTime(c.issuedAt)}</td>
                     <td>
                       <div className="admin-actions">

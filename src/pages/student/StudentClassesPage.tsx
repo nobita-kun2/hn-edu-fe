@@ -86,9 +86,9 @@ export function StudentClassesPage() {
                   const course = courseById.get(cls.courseId);
                   return (
                     <tr key={cls.id}>
-                      <td>{cls.name}</td>
-                      <td>{course?.name ?? "—"}</td>
-                      <td>{cls.teacherName ?? "—"}</td>
+                      <td className="admin-table-cell--key">{cls.name}</td>
+                      <td className="admin-table-cell--key">{course?.name ?? "—"}</td>
+                      <td className="admin-table-cell--key">{cls.teacherName ?? "—"}</td>
                       <td className="num">{formatCurrency(cls.tuitionFee)}</td>
                       <td>
                         <span
@@ -153,9 +153,9 @@ export function StudentClassesPage() {
                   const course = courseById.get(cls.courseId);
                   return (
                     <tr key={cls.id}>
-                      <td>{cls.name}</td>
-                      <td>{course?.name ?? "—"}</td>
-                      <td>{cls.teacherName ?? "—"}</td>
+                      <td className="admin-table-cell--key">{cls.name}</td>
+                      <td className="admin-table-cell--key">{course?.name ?? "—"}</td>
+                      <td className="admin-table-cell--key">{cls.teacherName ?? "—"}</td>
                       <td className="num">{formatCurrency(cls.tuitionFee)}</td>
                       <td colSpan={2} className="num">
                         {cls.currentStudents}/{cls.maxStudents}
@@ -195,8 +195,8 @@ export function StudentClassesPage() {
               <tbody>
                 {upcoming.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.className ?? `Lớp #${s.classId}`}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{s.className ?? `Lớp #${s.classId}`}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td colSpan={3} className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>

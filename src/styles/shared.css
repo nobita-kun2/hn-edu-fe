@@ -97,7 +97,7 @@
   .admin-field input, .admin-field textarea, .searchable-select-trigger,
   .date-picker .date-picker-input, .time-picker .time-picker-input { font-size: 1rem; min-height: 44px; }
 }
-.date-picker .date-picker-input, .time-picker .time-picker-input { padding-inline-end: 12px; min-width: 0; }
+.time-picker .time-picker-input { padding-inline-end: 12px; min-width: 0; }
 
 .form-success {
   background: color-mix(in srgb, var(--color-success) 12%, transparent);

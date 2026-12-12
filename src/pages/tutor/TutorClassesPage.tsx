@@ -71,8 +71,8 @@ export function TutorClassesPage() {
                   const course = courseById.get(cls.courseId);
                   return (
                     <tr key={cls.id} onClick={() => navigate(`/tutor/classes/${cls.id}`)}>
-                      <td>{cls.name}</td>
-                      <td>{course?.name ?? "—"}</td>
+                      <td className="admin-table-cell--key">{cls.name}</td>
+                      <td className="admin-table-cell--key">{course?.name ?? "—"}</td>
                       <td className="num">{formatCurrency(cls.tuitionFee)}</td>
                       <td className="num">
                         {cls.currentStudents}/{cls.maxStudents}
@@ -126,8 +126,8 @@ export function TutorClassesPage() {
               <tbody>
                 {upcoming.map((s) => (
                   <tr key={s.id} onClick={() => navigate(`/tutor/classes/${s.classId}`)}>
-                    <td>{s.className ?? `Lớp #${s.classId}`}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{s.className ?? `Lớp #${s.classId}`}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td colSpan={4} className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>

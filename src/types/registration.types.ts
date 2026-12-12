@@ -6,6 +6,7 @@ export interface RegistrationRequestPayload {
   phone?: string;
   role: RegistrationRole;
   programId?: number;
+  preferredTeacherId?: number;
 }
 
 export type RegistrationRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -17,6 +18,8 @@ export interface RegistrationRequest {
   phone?: string;
   programId?: number;
   programName?: string;
+  preferredTeacherId?: number;
+  preferredTeacherName?: string;
   role: RegistrationRole;
   status: RegistrationRequestStatus;
   requestedAt: string;

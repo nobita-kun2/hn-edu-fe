@@ -1,4 +1,4 @@
-.date-picker { min-width: 0; }
+.date-picker { position: relative; min-width: 0; }
 .date-picker .date-picker-input {
   width: 100%;
   min-width: 0;
@@ -13,4 +13,38 @@
 .date-picker-input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 @media (pointer: coarse) {
   .date-picker .date-picker-input { font-size: 1rem; min-height: 44px; }
+}
+
+.date-picker .date-picker-input {
+  padding-inline-end: 44px;
+}
+
+.date-picker .date-picker-input::placeholder {
+  color: var(--color-ink-soft);
+  opacity: 1;
+}
+
+.date-picker-calendar {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--color-ink-soft);
+  border-radius: var(--radius-sm);
+}
+
+.date-picker-calendar:focus-within {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.date-picker-calendar input[type="date"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-width: 0;
+  opacity: 0;
+  cursor: pointer;
 }

@@ -55,23 +55,49 @@ const emptyForm = {
   questions: [emptyQuestion()] as QuestionDraft[],
 };
 
-export function QuizCreatePage() {
+function quizDraft(quiz: Quiz) {
+  const { date: datePart, time: timePart } = quiz.dueDate
+    ? toIsoDateTime(quiz.dueDate)
+    : { date: "", time: "" };
+  return {
+    title: quiz.title,
+    skillType: quiz.skillType,
+    dueDate: datePart,
+    dueTime: timePart,
+    timeLimitMinutes: quiz.timeLimitMinutes ? String(quiz.timeLimitMinutes) : "",
+    questions: quiz.questions.map((q) => ({
+      questionText: q.questionText,
+      choices: q.choices.map((c) => ({ choiceText: c.choiceText, isCorrect: c.isCorrect })),
+    })),
+  };
+}
+
+interface SessionEditor {
+  classId: number;
+  scheduleId: number;
+  quiz?: Quiz;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEditor } = {}) {
+  const isSessionEditor = Boolean(sessionEditor);
   const { user } = useAuth();
   const isAdmin = user?.role === ROLES.ADMIN;
   const { showToast } = useToast();
   const confirm = useConfirm();
   const [scope, setScope] = useState<QuizScope>("CLASS");
   const [classes, setClasses] = useState<ClassEntity[]>([]);
-  const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
+  const [selectedClassId, setSelectedClassId] = useState<number | null>(sessionEditor?.classId ?? null);
   const [courses, setCourses] = useState<Course[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(null);
   const [quizzes, setQuizzes] = useState<Quiz[]>([]);
-  const [isLoadingClasses, setIsLoadingClasses] = useState(true);
+  const [isLoadingClasses, setIsLoadingClasses] = useState(!isSessionEditor);
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(false);
 
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState(emptyForm);
+  const [isFormOpen, setIsFormOpen] = useState(isSessionEditor);
+  const [editingId, setEditingId] = useState<number | null>(sessionEditor?.quiz?.id ?? null);
+  const [form, setForm] = useState(() => sessionEditor?.quiz ? quizDraft(sessionEditor.quiz) : emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
@@ -85,6 +111,7 @@ export function QuizCreatePage() {
   const availableCourses = courses.filter((c) => availableCourseIds.has(c.id));
 
   useEffect(() => {
+    if (isSessionEditor) return;
     const classesPromise = isAdmin ? classService.getClasses() : classService.getMyClasses();
     Promise.all([classesPromise, courseService.getCourses()])
       .then(([classList, courseList]) => {
@@ -98,7 +125,7 @@ export function QuizCreatePage() {
         if (scopedCourses.length > 0) setSelectedCourseId(scopedCourses[0].id);
       })
       .finally(() => setIsLoadingClasses(false));
-  }, [isAdmin]);
+  }, [isAdmin, isSessionEditor]);
 
   const loadQuizzes = useCallback(async () => {
     const targetId = scope === "CLASS" ? selectedClassId : selectedCourseId;
@@ -119,9 +146,10 @@ export function QuizCreatePage() {
   }, [scope, selectedClassId, selectedCourseId]);
 
   useEffect(() => {
+    if (isSessionEditor) return;
     loadQuizzes();
     setIsFormOpen(false);
-  }, [loadQuizzes]);
+  }, [isSessionEditor, loadQuizzes]);
 
   function openCreateForm() {
     setEditingId(null);
@@ -132,21 +160,8 @@ export function QuizCreatePage() {
   }
 
   function openEditForm(quiz: Quiz) {
-    const { date: datePart, time: timePart } = quiz.dueDate
-      ? toIsoDateTime(quiz.dueDate)
-      : { date: "", time: "" };
     setEditingId(quiz.id);
-    setForm({
-      title: quiz.title,
-      skillType: quiz.skillType,
-      dueDate: datePart,
-      dueTime: timePart,
-      timeLimitMinutes: quiz.timeLimitMinutes ? String(quiz.timeLimitMinutes) : "",
-      questions: quiz.questions.map((q) => ({
-        questionText: q.questionText,
-        choices: q.choices.map((c) => ({ choiceText: c.choiceText, isCorrect: c.isCorrect })),
-      })),
-    });
+    setForm(quizDraft(quiz));
     setFormError(null);
     formFieldErrors.clearAll();
     setIsFormOpen(true);
@@ -265,12 +280,16 @@ export function QuizCreatePage() {
       if (editingId) {
         await quizService.updateQuiz(editingId, payload);
       } else if (scope === "CLASS") {
-        await quizService.createQuiz(selectedClassId as number, payload);
+        await quizService.createQuiz(selectedClassId as number, payload, sessionEditor?.scheduleId);
       } else {
         await quizService.createQuizForCourse(selectedCourseId as number, payload);
       }
-      setIsFormOpen(false);
-      await loadQuizzes();
+      if (sessionEditor) {
+        sessionEditor.onSaved();
+      } else {
+        setIsFormOpen(false);
+        await loadQuizzes();
+      }
       showToast(editingId ? "Đã cập nhật quiz." : "Đã tạo quiz mới.");
     } finally {
       setIsSubmitting(false);
@@ -293,6 +312,167 @@ export function QuizCreatePage() {
       setPendingActionId(null);
     }
   }
+
+  const editor = (
+    <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
+      <FormErrors {...formFieldErrors} />
+      <div className="admin-form-grid">
+        <div className="admin-field">
+          <label htmlFor="quiz-title">Tiêu đề</label>
+          <input
+
+            type="text"
+            value={form.title}
+            {...formFieldErrors.fieldProps("title", "quiz-title")}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, title: e.target.value }));
+              formFieldErrors.clearError("title");
+            }}
+            required />
+
+          {formFieldErrors.errors.title && <p id={formFieldErrors.errorId("title")} className="field-error">{formFieldErrors.errors.title}</p>}
+        </div>
+        <div className="admin-field">
+          <label htmlFor="quiz-skill">Kỹ năng</label>
+          <SearchableSelect
+            id="quiz-skill"
+            value={form.skillType}
+            onChange={(v) => setForm((f) => ({ ...f, skillType: v as QuizSkillType }))}
+            options={[
+              { value: "GRAMMAR", label: "Ngữ pháp" },
+              { value: "VOCABULARY", label: "Từ vựng" },
+              { value: "READING", label: "Đọc hiểu" },
+            ]}
+            allowClear={false}
+          />
+        </div>
+        <div className="admin-field">
+          <label htmlFor="quiz-due-date">Hạn nộp (tuỳ chọn)</label>
+          <DatePicker
+            id="quiz-due-date"
+            value={form.dueDate}
+            onChange={(v) => setForm((f) => ({ ...f, dueDate: v }))}
+          />
+        </div>
+        <div className="admin-field">
+          <label htmlFor="quiz-due-time">Giờ hết hạn</label>
+          <TimePicker
+            id="quiz-due-time"
+            value={form.dueTime}
+            onChange={(v) => setForm((f) => ({ ...f, dueTime: v }))}
+          />
+        </div>
+        <div className="admin-field">
+          <label htmlFor="quiz-time-limit">Thời gian làm bài (phút, tuỳ chọn)</label>
+          <input
+            id="quiz-time-limit"
+            type="number"
+            min={1}
+            value={form.timeLimitMinutes}
+            onChange={(e) => setForm((f) => ({ ...f, timeLimitMinutes: e.target.value }))}
+          />
+        </div>
+      </div>
+
+      <div className="quiz-question-list">
+        {form.questions.map((q, qIdx) => (
+          <div className="quiz-question-card" key={qIdx}>
+            <div className="quiz-question-card-header">
+              <label htmlFor={`quiz-question-${qIdx}`}>Câu hỏi {qIdx + 1}</label>
+              {form.questions.length > 1 && (
+                <button
+                  type="button"
+                  className="admin-btn admin-btn--danger"
+                  onClick={() => removeQuestion(qIdx)}
+                >
+                  Xoá câu hỏi
+                </button>
+              )}
+            </div>
+            <input
+
+              type="text"
+              placeholder="Nội dung câu hỏi"
+              value={q.questionText}
+              {...formFieldErrors.fieldProps(`question-${qIdx}`, `quiz-question-${qIdx}`)}
+              onChange={(e) => {
+                updateQuestionText(qIdx, e.target.value);
+                formFieldErrors.clearError(`question-${qIdx}`);
+              }}
+              required />
+            {formFieldErrors.errors[`question-${qIdx}`] && <p id={formFieldErrors.errorId(`question-${qIdx}`)} className="field-error">{formFieldErrors.errors[`question-${qIdx}`]}</p>}
+
+
+            <div className="quiz-choice-list">
+              {q.choices.map((c, cIdx) => (
+                <div className="quiz-choice-row" key={cIdx}>
+                  <input
+                    type="radio"
+                    name={`quiz-correct-${qIdx}`}
+                    checked={c.isCorrect}
+                    onChange={() => setCorrectChoice(qIdx, cIdx)}
+                    aria-label={`Đáp án đúng cho câu ${qIdx + 1}`}
+                  />
+                  <input
+                    type="text"
+                    placeholder={`Lựa chọn ${cIdx + 1}`}
+                    value={c.choiceText}
+                    {...formFieldErrors.fieldProps(`choice-${qIdx}-${cIdx}`)}
+                    onChange={(e) => {
+                      updateChoiceText(qIdx, cIdx, e.target.value);
+                      formFieldErrors.clearError(`choice-${qIdx}-${cIdx}`);
+                    }}
+                    required />
+                  {formFieldErrors.errors[`choice-${qIdx}-${cIdx}`] && <p id={formFieldErrors.errorId(`choice-${qIdx}-${cIdx}`)} className="field-error">{formFieldErrors.errors[`choice-${qIdx}-${cIdx}`]}</p>}
+
+                  {q.choices.length > 2 && (
+                    <button
+                      type="button"
+                      className="admin-btn admin-btn--neutral"
+                      onClick={() => removeChoice(qIdx, cIdx)}
+                    >
+                      Xoá
+                    </button>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="admin-btn admin-btn--neutral"
+                onClick={() => addChoice(qIdx)}
+              >
+                + Thêm lựa chọn
+              </button>
+            </div>
+          </div>
+        ))}
+        <button type="button" className="admin-btn admin-btn--neutral" onClick={addQuestion}>
+          + Thêm câu hỏi
+        </button>
+      </div>
+
+      {formError && (
+        <div className="form-error" role="alert">
+          {formError}
+        </div>
+      )}
+
+      <div className="admin-form-actions">
+        <button className="admin-btn admin-btn--primary" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? "Đang lưu..." : "Lưu"}
+        </button>
+        <button
+          type="button"
+          className="admin-btn admin-btn--neutral"
+          onClick={sessionEditor?.onClose ?? (() => setIsFormOpen(false))}
+        >
+          Huỷ
+        </button>
+      </div>
+    </form>
+  );
+
+  if (isSessionEditor) return editor;
 
   if (isLoadingClasses) {
     return (
@@ -372,162 +552,7 @@ export function QuizCreatePage() {
       {isFormOpen && (
         <section className="admin-card">
           <h2>{editingId ? "Sửa quiz" : "Tạo quiz mới"}</h2>
-          <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
-            <FormErrors {...formFieldErrors} />
-            <div className="admin-form-grid">
-              <div className="admin-field">
-                <label htmlFor="quiz-title">Tiêu đề</label>
-                <input
-
-                  type="text"
-                  value={form.title}
-                  {...formFieldErrors.fieldProps("title", "quiz-title")}
-                  onChange={(e) => {
-                    setForm((f) => ({ ...f, title: e.target.value }));
-                    formFieldErrors.clearError("title");
-                  }}
-                  required />
-
-                {formFieldErrors.errors.title && <p id={formFieldErrors.errorId("title")} className="field-error">{formFieldErrors.errors.title}</p>}
-              </div>
-              <div className="admin-field">
-                <label htmlFor="quiz-skill">Kỹ năng</label>
-                <SearchableSelect
-                  id="quiz-skill"
-                  value={form.skillType}
-                  onChange={(v) => setForm((f) => ({ ...f, skillType: v as QuizSkillType }))}
-                  options={[
-                    { value: "GRAMMAR", label: "Ngữ pháp" },
-                    { value: "VOCABULARY", label: "Từ vựng" },
-                    { value: "READING", label: "Đọc hiểu" },
-                  ]}
-                  allowClear={false}
-                />
-              </div>
-              <div className="admin-field">
-                <label htmlFor="quiz-due-date">Hạn nộp (tuỳ chọn)</label>
-                <DatePicker
-                  id="quiz-due-date"
-                  value={form.dueDate}
-                  onChange={(v) => setForm((f) => ({ ...f, dueDate: v }))}
-                />
-              </div>
-              <div className="admin-field">
-                <label htmlFor="quiz-due-time">Giờ hết hạn</label>
-                <TimePicker
-                  id="quiz-due-time"
-                  value={form.dueTime}
-                  onChange={(v) => setForm((f) => ({ ...f, dueTime: v }))}
-                />
-              </div>
-              <div className="admin-field">
-                <label htmlFor="quiz-time-limit">Thời gian làm bài (phút, tuỳ chọn)</label>
-                <input
-                  id="quiz-time-limit"
-                  type="number"
-                  min={1}
-                  value={form.timeLimitMinutes}
-                  onChange={(e) => setForm((f) => ({ ...f, timeLimitMinutes: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <div className="quiz-question-list">
-              {form.questions.map((q, qIdx) => (
-                <div className="quiz-question-card" key={qIdx}>
-                  <div className="quiz-question-card-header">
-                    <label htmlFor={`quiz-question-${qIdx}`}>Câu hỏi {qIdx + 1}</label>
-                    {form.questions.length > 1 && (
-                      <button
-                        type="button"
-                        className="admin-btn admin-btn--danger"
-                        onClick={() => removeQuestion(qIdx)}
-                      >
-                        Xoá câu hỏi
-                      </button>
-                    )}
-                  </div>
-                  <input
-
-                    type="text"
-                    placeholder="Nội dung câu hỏi"
-                    value={q.questionText}
-                    {...formFieldErrors.fieldProps(`question-${qIdx}`, `quiz-question-${qIdx}`)}
-                    onChange={(e) => {
-                      updateQuestionText(qIdx, e.target.value);
-                      formFieldErrors.clearError(`question-${qIdx}`);
-                    }}
-                    required />
-                  {formFieldErrors.errors[`question-${qIdx}`] && <p id={formFieldErrors.errorId(`question-${qIdx}`)} className="field-error">{formFieldErrors.errors[`question-${qIdx}`]}</p>}
-
-
-                  <div className="quiz-choice-list">
-                    {q.choices.map((c, cIdx) => (
-                      <div className="quiz-choice-row" key={cIdx}>
-                        <input
-                          type="radio"
-                          name={`quiz-correct-${qIdx}`}
-                          checked={c.isCorrect}
-                          onChange={() => setCorrectChoice(qIdx, cIdx)}
-                          aria-label={`Đáp án đúng cho câu ${qIdx + 1}`}
-                        />
-                        <input
-                          type="text"
-                          placeholder={`Lựa chọn ${cIdx + 1}`}
-                          value={c.choiceText}
-                          {...formFieldErrors.fieldProps(`choice-${qIdx}-${cIdx}`)}
-                          onChange={(e) => {
-                            updateChoiceText(qIdx, cIdx, e.target.value);
-                            formFieldErrors.clearError(`choice-${qIdx}-${cIdx}`);
-                          }}
-                          required />
-                        {formFieldErrors.errors[`choice-${qIdx}-${cIdx}`] && <p id={formFieldErrors.errorId(`choice-${qIdx}-${cIdx}`)} className="field-error">{formFieldErrors.errors[`choice-${qIdx}-${cIdx}`]}</p>}
-
-                        {q.choices.length > 2 && (
-                          <button
-                            type="button"
-                            className="admin-btn admin-btn--neutral"
-                            onClick={() => removeChoice(qIdx, cIdx)}
-                          >
-                            Xoá
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--neutral"
-                      onClick={() => addChoice(qIdx)}
-                    >
-                      + Thêm lựa chọn
-                    </button>
-                  </div>
-                </div>
-              ))}
-              <button type="button" className="admin-btn admin-btn--neutral" onClick={addQuestion}>
-                + Thêm câu hỏi
-              </button>
-            </div>
-
-            {formError && (
-              <div className="form-error" role="alert">
-                {formError}
-              </div>
-            )}
-
-            <div className="admin-form-actions">
-              <button className="admin-btn admin-btn--primary" type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Đang lưu..." : "Lưu"}
-              </button>
-              <button
-                type="button"
-                className="admin-btn admin-btn--neutral"
-                onClick={() => setIsFormOpen(false)}
-              >
-                Huỷ
-              </button>
-            </div>
-          </form>
+          {editor}
         </section>
       )}
 
@@ -555,13 +580,13 @@ export function QuizCreatePage() {
               <tbody>
                 {quizzes.map((quiz) => (
                   <tr key={quiz.id}>
-                    <td>{quiz.title}</td>
+                    <td className="admin-table-cell--key">{quiz.title}</td>
                     <td>
                       <span className={`status-badge ${quiz.courseId ? "status-badge--info" : "status-badge--success"}`}>
                         {quiz.courseId ? "Khoá học" : "Lớp học"}
                       </span>
                     </td>
-                    <td>{SKILL_LABEL[quiz.skillType]}</td>
+                    <td className="admin-table-cell--key">{SKILL_LABEL[quiz.skillType]}</td>
                     <td>{quiz.dueDate ? formatDateTime(quiz.dueDate) : "—"}</td>
                     <td className="num">{quiz.questions.length}</td>
                     <td>

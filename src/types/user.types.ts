@@ -63,6 +63,7 @@ export interface ChangePasswordPayload {
 }
 
 export interface AdminUserResponse {
+  preferredTeacherName?: string;
   id: number;
   username: string;
   fullName: string;

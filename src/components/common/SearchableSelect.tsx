@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import "./SearchableSelect.css";
 
+import { normalizeSearch } from "../../utils/search";
+
 export interface SearchableSelectOption { value: string; label: string; }
 interface SearchableSelectProps {
   id?: string;
@@ -14,13 +16,14 @@ interface SearchableSelectProps {
   disabled?: boolean;
   invalid?: boolean;
   allowClear?: boolean;
+  ignoreAccents?: boolean;
   "aria-describedby"?: string;
   "aria-label"?: string;
 }
 
 export function SearchableSelect({ id, name, value, onChange, options,
   placeholder = "-- Chọn --", searchPlaceholder = "Tìm kiếm...", emptyLabel = "Không tìm thấy kết quả.",
-  disabled, invalid, allowClear = true, "aria-describedby": describedBy, "aria-label": label }: SearchableSelectProps) {
+  disabled, invalid, allowClear = true, ignoreAccents = false, "aria-describedby": describedBy, "aria-label": label }: SearchableSelectProps) {
   const uid = useId();
   const triggerId = id ?? `${uid}-trigger`;
   const listId = `${uid}-list`;
@@ -32,7 +35,9 @@ export function SearchableSelect({ id, name, value, onChange, options,
   const searchRef = useRef<HTMLInputElement>(null);
   const selected = options.find(o => o.value === value);
   const all = allowClear ? [{ value: "", label: placeholder }, ...options] : options;
-  const filtered = all.filter(o => o.label.toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
+  const searchText = (text: string) => ignoreAccents ? normalizeSearch(text) : text.toLocaleLowerCase("vi");
+  const queryText = searchText(query.trim());
+  const filtered = all.filter(o => searchText(o.label).includes(queryText));
   const active = Math.min(activeIndex, Math.max(0, filtered.length - 1));
 
   useEffect(() => {

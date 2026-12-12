@@ -5,6 +5,7 @@ import { ProtectedRoute } from "../components/common/ProtectedRoute";
 import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { ROLES } from "../utils/constants";
 
+import { CourseDetailPage } from "../pages/public/CourseDetailPage";
 import { LandingPage } from "../pages/public/LandingPage";
 import { PasswordRecoveryPage } from "../pages/auth/PasswordRecoveryPage";
 
@@ -59,6 +60,9 @@ const TutorDashboardPage = lazy(() =>
 );
 const TutorClassesPage = lazy(() =>
   import("../pages/tutor/TutorClassesPage").then((m) => ({ default: m.TutorClassesPage })),
+);
+const TutorSessionDetailPage = lazy(() =>
+  import("../pages/tutor/TutorSessionDetailPage").then((m) => ({ default: m.TutorSessionDetailPage })),
 );
 const TutorClassSchedulePage = lazy(() =>
   import("../pages/tutor/TutorClassSchedulePage").then((m) => ({
@@ -118,6 +122,7 @@ export function AppRoutes() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/khoa-hoc/:courseId" element={<CourseDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<PasswordRecoveryPage key="forgot" />} />
         <Route path="/reset-password" element={<PasswordRecoveryPage key="reset" />} />
@@ -255,6 +260,9 @@ export function AppRoutes() {
               </ProtectedRoute>
             }
           />
+          <Route path="/tutor/sessions/:scheduleId" element={
+            <ProtectedRoute allowedRoles={[ROLES.TEACHER]}><TutorSessionDetailPage /></ProtectedRoute>
+          } />
           <Route
             path="/tutor/quizzes/new"
             element={

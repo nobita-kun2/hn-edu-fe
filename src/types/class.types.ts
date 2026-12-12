@@ -1,4 +1,4 @@
-export type ClassStatus = "ACTIVE" | "CLOSED";
+export type ClassStatus = "ACTIVE" | "UPCOMING" | "CLOSED";
 
 export interface ClassStudent {
   id: number;
@@ -17,15 +17,16 @@ export interface ClassEntity {
   maxStudents: number;
   currentStudents: number;
   status: ClassStatus;
+  openingDate?: string;
   createdAt: string;
   students?: ClassStudent[];
   hasCertificate: boolean;
-  /** Required by the API but no longer configurable from the UI — course-level
-   * visibility is what actually controls the homepage now. Always sent as true. */
   visibleOnHomepage: boolean;
 }
 
 export interface CreateClassPayload {
+  status?: ClassStatus;
+  openingDate?: string;
   name: string;
   courseId: number;
   teacherId: number;
@@ -36,6 +37,8 @@ export interface CreateClassPayload {
 }
 
 export interface UpdateClassPayload {
+  status?: ClassStatus;
+  openingDate?: string;
   name?: string;
   teacherId: number;
   tuitionFee: number;
@@ -56,6 +59,7 @@ export interface ClassFilterParams {
 export type ScheduleStatus = "PENDING_APPROVAL" | "SCHEDULED" | "COMPLETED" | "CANCELLED" | "REJECTED";
 
 export interface Schedule {
+  teacherName?: string | null;
   id: number;
   classId: number;
   className?: string;

@@ -93,7 +93,7 @@ export function StudentTuitionPage() {
               <tbody>
                 {payments.map((p) => (
                   <tr key={p.id}>
-                    <td>{p.className}</td>
+                    <td className="admin-table-cell--key">{p.className}</td>
                     <td>{p.period}</td>
                     <td className="num">{formatCurrency(p.amount)}</td>
                     <td>{p.paymentDate ? formatDate(p.paymentDate) : "—"}</td>

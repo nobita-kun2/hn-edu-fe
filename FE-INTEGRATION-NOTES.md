@@ -203,10 +203,11 @@ Lịch có **2 nguồn tạo**: Admin tạo thẳng (auto duyệt) hoặc Teache
 | Method | Path | Role | Ghi chú |
 |---|---|---|---|
 | POST | `/api/admin/classes/create-schedule?classId={classId}` | ADMIN | Tạo thẳng, status `SCHEDULED` |
-| POST | `/api/classes/request-class-schedule?classId={classId}` | TEACHER (chủ lớp) | Status `PENDING_APPROVAL` |
-| GET | `/api/admin/schedules/get-list-pending-schedule` | ADMIN | Danh sách chờ duyệt |
-| POST | `/api/admin/schedules/approve-schedule?scheduleId={scheduleId}` | ADMIN | `PENDING_APPROVAL` → `SCHEDULED` |
-| POST | `/api/admin/schedules/reject-schedule?scheduleId={scheduleId}` | ADMIN | `PENDING_APPROVAL` → `REJECTED` |
+| POST | `/api/schedules/create-reschedule-request?scheduleId={scheduleId}` | TEACHER | Submit a change for an existing session |
+| GET | `/api/schedules/get-list-my-reschedule-request?classId={classId}` | TEACHER | List own pending requests for the class |
+| GET | `/api/schedules/get-list-reschedule-request` | ADMIN | List pending reschedule requests |
+| POST | `/api/schedules/approve-reschedule-request?requestId={requestId}` | ADMIN | Apply the proposed schedule change |
+| POST | `/api/schedules/reject-reschedule-request?requestId={requestId}` | ADMIN | Reject with a reason |
 | PUT | `/api/admin/schedules/reschedule-schedule?scheduleId={scheduleId}` | ADMIN | Dời lịch (chỉ khi `SCHEDULED`) |
 | POST | `/api/admin/schedules/cancel-schedule?scheduleId={scheduleId}` | ADMIN | `SCHEDULED` → `CANCELLED` |
 | POST | `/api/schedules/complete-schedule?scheduleId={scheduleId}` | ADMIN/TEACHER | `SCHEDULED` → `COMPLETED` |

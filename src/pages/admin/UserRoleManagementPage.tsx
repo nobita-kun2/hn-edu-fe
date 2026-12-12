@@ -1,8 +1,12 @@
+import { TablePagination } from "../../components/common/TablePagination";
+import { useListPage } from "../../hooks/useListPage";
+import { AdminListFilters } from "./AdminListFilters";
+import { homepageFilterOptions } from "./homepageFilterOptions";
+import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { DataTable } from "../../components/common/DataTable";
 import { Modal } from "../../components/common/Modal";
 import { isAxiosError } from "axios";
-import { useCallback, useEffect, useState } from "react";
-import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { useEffect, useState } from "react";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
@@ -40,12 +44,13 @@ interface Props {
   role: RegistrationRole;
 }
 
+const emptyFilters = { query: "", status: "", homepage: "" };
+
 export function UserRoleManagementPage({ role }: Props) {
   const { showToast } = useToast();
   const confirm = useConfirm();
-  const [users, setUsers] = useState<AdminUserResponse[]>([]);
-  const [pendingRequests, setPendingRequests] = useState<RegistrationRequest[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [filters, setFilters] = useState(emptyFilters);
+  const [pendingQuery, setPendingQuery] = useState("");
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
   const [homepageSettings, setHomepageSettings] = useState<TeacherHomepageSettings[] | null>(null);
   const [homepageDraft, setHomepageDraft] = useState<TeacherHomepageSettings | null>(null);
@@ -53,23 +58,6 @@ export function UserRoleManagementPage({ role }: Props) {
   const [videoError, setVideoError] = useState(false);
 
   const personLabel = PERSON_LABEL[role];
-
-  const loadData = useCallback(async () => {
-    try {
-      const [allUsers, requests] = await Promise.all([
-        adminUserService.getUsers(role),
-        registrationRequestService.getPending(role),
-      ]);
-      setUsers(allUsers);
-      setPendingRequests(requests);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [role]);
-
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
 
   useEffect(() => {
     if (role !== "TEACHER") return;
@@ -91,7 +79,7 @@ export function UserRoleManagementPage({ role }: Props) {
     try {
       const saved = await adminUserService.updateTeacherHomepageSettings(homepageDraft);
       setHomepageSettings((current) => [...(current ?? []).filter((item) => item.userId !== saved.userId), saved]);
-      setUsers((current) => current.map((user) => user.id === saved.userId ? { ...user, description: saved.description } : user));
+      accountPage.refresh();
       setHomepageDraft(null);
       showToast("Đã lưu cấu hình hiển thị trang chủ.");
     } catch (error) {
@@ -106,7 +94,8 @@ export function UserRoleManagementPage({ role }: Props) {
     setPendingActionId(id);
     try {
       await registrationRequestService.approve(id);
-      await loadData();
+      accountPage.refresh();
+      requestPage.refresh();
       showToast(`Đã duyệt ${personLabel}. Mật khẩu đã được gửi qua email.`);
     } finally {
       setPendingActionId(null);
@@ -123,7 +112,8 @@ export function UserRoleManagementPage({ role }: Props) {
     setPendingActionId(id);
     try {
       await registrationRequestService.reject(id);
-      await loadData();
+      accountPage.refresh();
+      requestPage.refresh();
       showToast(`Đã từ chối yêu cầu đăng ký.`);
     } finally {
       setPendingActionId(null);
@@ -140,7 +130,8 @@ export function UserRoleManagementPage({ role }: Props) {
     setPendingActionId(id);
     try {
       await adminUserService.lock(id);
-      await loadData();
+      accountPage.refresh();
+      requestPage.refresh();
       showToast("Đã khoá tài khoản.");
     } finally {
       setPendingActionId(null);
@@ -151,21 +142,24 @@ export function UserRoleManagementPage({ role }: Props) {
     setPendingActionId(id);
     try {
       await adminUserService.unlock(id);
-      await loadData();
+      accountPage.refresh();
+      requestPage.refresh();
       showToast("Đã mở khoá tài khoản.");
     } finally {
       setPendingActionId(null);
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="admin-page">
-        <h1>{PAGE_TITLE[role]}</h1>
-        <LoadingIndicator />
-      </div>
-    );
-  }
+  const accountPage = useListPage<AdminUserResponse>("/admin/users/get-list-user", {
+    role,
+    query: filters.query.trim(),
+    status: filters.status,
+    visibleOnHomepage: role === "TEACHER" && filters.homepage ? String(filters.homepage === "visible") : "",
+  });
+  const requestPage = useListPage<RegistrationRequest>("/admin/registration-requests/get-list-pending-registration-request", {
+    role,
+    query: pendingQuery.trim(),
+  });
 
   return (
     <div className="admin-page">
@@ -173,30 +167,39 @@ export function UserRoleManagementPage({ role }: Props) {
 
       <section className="admin-card">
         <h2>
-          {role === "TEACHER" ? "Giáo viên" : "Học viên"} chờ duyệt ({pendingRequests.length})
+          {role === "TEACHER" ? "Giáo viên" : "Học viên"} chờ duyệt ({requestPage.total})
         </h2>
-        {pendingRequests.length === 0 ? (
-          <p className="admin-hint">Không có {personLabel} nào đang chờ duyệt.</p>
+        <AdminListFilters label="Tìm yêu cầu theo họ tên, email hoặc số điện thoại"
+          query={pendingQuery} onQueryChange={setPendingQuery} onReset={() => setPendingQuery("")}
+          count={requestPage.total} />
+        {requestPage.loading ? (
+          <p className="admin-hint">Đang tải danh sách…</p>
+        ) : requestPage.error ? (
+          <button type="button" className="admin-btn admin-btn--neutral" onClick={requestPage.refresh}>Tải lại danh sách</button>
+        ) : requestPage.total === 0 ? (
+          <p className="admin-hint">Không có yêu cầu chờ duyệt phù hợp.</p>
         ) : (
           <div className="admin-table-wrap">
-            <DataTable className="admin-table" caption={<>{role === "TEACHER" ? "Giáo viên" : "Học viên"}chờ duyệt ({pendingRequests.length})</>}>
+            <DataTable className="admin-table" caption={<>{role === "TEACHER" ? "Giáo viên" : "Học viên"}chờ duyệt ({requestPage.total})</>}>
               <thead>
                 <tr>
                   <th scope="col">Họ và tên</th>
                   <th scope="col">Email</th>
                   <th scope="col">Số điện thoại</th>
-                  <th scope="col">Chương trình quan tâm</th>
+                <th scope="col">Chương trình quan tâm</th>
+                {role === "STUDENT" && <th scope="col">Giáo viên mong muốn</th>}
                   <th scope="col">Ngày gửi yêu cầu</th>
                   <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {pendingRequests.map((req) => (
+                {requestPage.items.map((req) => (
                   <tr key={req.id}>
-                    <td>{req.fullName}</td>
-                    <td>{req.email}</td>
-                    <td>{req.phone || "—"}</td>
-                    <td>{req.programName || "—"}</td>
+                    <td className="admin-table-cell--key">{req.fullName}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{req.email}</td>
+                    <td className="admin-table-cell--key">{req.phone || "—"}</td>
+                    <td className="admin-table-cell--key">{req.programName || "—"}</td>
+                    {role === "STUDENT" && <td className="admin-table-cell--key admin-table-cell--wrap">{req.preferredTeacherName || "—"}</td>}
                     <td>{formatDateTime(req.requestedAt)}</td>
                     <td>
                       <div className="admin-actions">
@@ -224,91 +227,121 @@ export function UserRoleManagementPage({ role }: Props) {
             </DataTable>
           </div>
         )}
+        <TablePagination label="Phân trang yêu cầu chờ duyệt" {...requestPage} />
       </section>
 
       <section className="admin-card">
-        <h2>Danh sách {personLabel} ({users.length})</h2>
-        <div className="admin-table-wrap">
-          <DataTable className="admin-table" caption={<>Danh sách {personLabel}({users.length})</>}>
-            <thead>
-              <tr>
-                <th scope="col">Ảnh</th>
-                <th scope="col">Họ và tên</th>
-                <th scope="col">Email</th>
-                <th scope="col">Mô tả</th>
-                <th scope="col">Trạng thái</th>
-                {role === "TEACHER" && <th scope="col">Trang chủ</th>}
-                <th scope="col">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <UserAvatar avatarUrl={u.avatarUrl} fullName={u.fullName} size={32} />
-                  </td>
-                  <td>{u.fullName}</td>
-                  <td>{u.username}</td>
-                  <td>
-                    {role === "TEACHER" && u.description
-                      ? <span className="teacher-description-preview" title={u.description}>{u.description}</span>
-                      : u.description || "—"}
-                  </td>
-                  <td>
-                    <span className={`status-badge ${STATUS_CLASS[u.status]}`}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                      </svg>
-                      {STATUS_LABEL[u.status]}
-                    </span>
-                  </td>
-                  {role === "TEACHER" && (
-                    <td>{homepageSettings === null ? "—"
-                      : u.status !== "ACTIVE" || !homepageSetting(u.id).visibleOnHomepage
-                        ? "Đang ẩn"
-                        : `Hiển thị · ${homepageSetting(u.id).displayOrder}`}</td>
-                  )}
-                  <td>
-                    <div className="admin-actions">
-                      {u.status === "LOCKED" ? (
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--success"
-                          disabled={pendingActionId === u.id}
-                          onClick={() => handleUnlock(u.id)}
-                        >
-                          Mở khoá
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--danger"
-                          disabled={pendingActionId === u.id}
-                          onClick={() => handleLock(u.id)}
-                        >
-                          Khoá
-                        </button>
-                      )}
-                      {role === "TEACHER" && (
-                        <button type="button" className="admin-btn admin-btn--neutral teacher-homepage-action"
-                          aria-label={`Cấu hình trang chủ cho ${u.fullName}`}
-                          disabled={homepageSettings === null} onClick={() => {
-                            setVideoError(false);
-                            setHomepageDraft(homepageSetting(u.id));
-                          }}>
-                          Trang chủ
-                        </button>
-                      )}
-                    </div>
-                  </td>
+        <h2>Danh sách {personLabel} ({accountPage.total})</h2>
+        <AdminListFilters label="Tìm theo họ tên hoặc email/tên đăng nhập" query={filters.query}
+          onQueryChange={(query) => setFilters({ ...filters, query })}
+          onReset={() => setFilters(emptyFilters)} count={accountPage.total}>
+          <div className="admin-field">
+            <label htmlFor="user-status">Trạng thái tài khoản</label>
+            <SearchableSelect id="user-status" aria-label="Trạng thái tài khoản" placeholder="Tất cả"
+              value={filters.status} options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
+              onChange={(status) => setFilters({ ...filters, status })} />
+          </div>
+          {role === "TEACHER" && (
+          <div className="admin-field">
+            <label htmlFor="teacher-homepage">Hiển thị trên trang chủ</label>
+            <SearchableSelect id="teacher-homepage" aria-label="Hiển thị trên trang chủ" placeholder="Tất cả"
+              value={filters.homepage} options={homepageFilterOptions}
+              onChange={(homepage) => setFilters({ ...filters, homepage })} />
+          </div>
+          )}
+        </AdminListFilters>
+        {accountPage.loading ? (
+          <p className="admin-hint">Đang tải danh sách…</p>
+        ) : accountPage.error ? (
+          <button type="button" className="admin-btn admin-btn--neutral" onClick={accountPage.refresh}>Tải lại danh sách</button>
+        ) : accountPage.total === 0 ? (
+          <p className="admin-hint">Không có kết quả phù hợp.</p>
+        ) : (
+          <div className="admin-table-wrap">
+            <DataTable className="admin-table" caption={<>Danh sách {personLabel}({accountPage.total})</>}>
+              <thead>
+                <tr>
+                  <th scope="col">Ảnh</th>
+                  <th scope="col">Họ và tên</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Mô tả</th>
+                  {role === "STUDENT" && <th scope="col">Giáo viên mong muốn</th>}
+                  <th scope="col">Trạng thái</th>
+                  {role === "TEACHER" && <th scope="col">Trang chủ</th>}
+                  <th scope="col">Thao tác</th>
                 </tr>
-              ))}
-            </tbody>
-          </DataTable>
-        </div>
+              </thead>
+              <tbody>
+                {accountPage.items.map((u) => (
+                  <tr key={u.id}>
+                    <td>
+                      <UserAvatar avatarUrl={u.avatarUrl} fullName={u.fullName} size={32} />
+                    </td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{u.fullName}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{u.username}</td>
+                    <td>
+                      {role === "TEACHER" && u.description
+                        ? <span className="teacher-description-preview" title={u.description}>{u.description}</span>
+                        : u.description || "—"}
+                    </td>
+                    {role === "STUDENT" && <td className="admin-table-cell--key admin-table-cell--wrap">{u.preferredTeacherName || "—"}</td>}
+                    <td>
+                      <span className={`status-badge ${STATUS_CLASS[u.status]}`}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                        </svg>
+                        {STATUS_LABEL[u.status]}
+                      </span>
+                    </td>
+                    {role === "TEACHER" && (
+                      <td>{homepageSettings === null ? "—"
+                        : u.status !== "ACTIVE" || !homepageSetting(u.id).visibleOnHomepage
+                          ? "Đang ẩn"
+                          : `Hiển thị · ${homepageSetting(u.id).displayOrder}`}</td>
+                    )}
+                    <td>
+                      <div className="admin-actions">
+                        {u.status === "LOCKED" ? (
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--success"
+                            disabled={pendingActionId === u.id}
+                            onClick={() => handleUnlock(u.id)}
+                          >
+                            Mở khoá
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--danger"
+                            disabled={pendingActionId === u.id}
+                            onClick={() => handleLock(u.id)}
+                          >
+                            Khoá
+                          </button>
+                        )}
+                        {role === "TEACHER" && (
+                          <button type="button" className="admin-btn admin-btn--neutral teacher-homepage-action"
+                            aria-label={`Cấu hình trang chủ cho ${u.fullName}`}
+                            disabled={homepageSettings === null} onClick={() => {
+                              setVideoError(false);
+                              setHomepageDraft(homepageSetting(u.id));
+                            }}>
+                            Trang chủ
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          </div>
+        )}
+        <TablePagination label="Phân trang tài khoản" {...accountPage} />
       </section>
       {role === "TEACHER" && homepageDraft && (
-        <Modal title={`Trang chủ · ${users.find((user) => user.id === homepageDraft.userId)?.fullName ?? "Giáo viên"}`}
+        <Modal title={`Trang chủ · ${accountPage.items.find((user) => user.id === homepageDraft.userId)?.fullName ?? "Giáo viên"}`}
           onClose={() => setHomepageDraft(null)} dismissible={!savingHomepage}>
           <form onSubmit={(event) => { event.preventDefault(); void saveHomepage(); }}>
             <fieldset disabled={savingHomepage} style={{ border: 0, padding: 0, margin: 0 }}>

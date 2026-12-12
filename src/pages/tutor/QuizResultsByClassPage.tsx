@@ -130,7 +130,7 @@ export function QuizResultsByClassPage() {
                   <tbody>
                     {submissions.map((s) => (
                       <tr key={s.id}>
-                        <td>{s.studentName}</td>
+                        <td className="admin-table-cell--key">{s.studentName}</td>
                         <td className="num">{s.score}</td>
                         <td className="num">
                           {s.totalCorrect}/{s.totalQuestions}
@@ -164,7 +164,7 @@ export function QuizResultsByClassPage() {
                   <tbody>
                     {statistics.map((stat) => (
                       <tr key={stat.questionId}>
-                        <td>{stat.questionText}</td>
+                        <td className="admin-table-cell--key admin-table-cell--wrap">{stat.questionText}</td>
                         <td className="num">{stat.totalSubmissions}</td>
                         <td className="num">{stat.totalCorrect}</td>
                         <td className="num">{stat.correctPercentage.toFixed(1)}%</td>

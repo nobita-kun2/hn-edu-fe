@@ -237,8 +237,8 @@ export function StudentDashboardPage() {
               <tbody>
                 {upcomingRows.map((s) => (
                   <tr key={s.id}>
-                    <td>{s.className ?? "—"}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{s.className ?? "—"}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td>
                       {formatTime(s.startTime)}–{formatTime(s.endTime)}
                     </td>

@@ -1,18 +1,22 @@
+import { TablePagination } from "../../components/common/TablePagination";
+import { useListPage } from "../../hooks/useListPage";
+import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
+import { Modal } from "../../components/common/Modal";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { scheduleService } from "../../services/scheduleService";
+import { scheduleService, type RescheduleRequest } from "../../services/scheduleService";
 import { DatePicker } from "../../components/common/DatePicker";
 import { TimePicker } from "../../components/common/TimePicker";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
-import type { Schedule, SchedulePayload } from "../../types/class.types";
+import type { Schedule, SchedulePayload, ScheduleStatus } from "../../types/class.types";
 import { formatDate, formatTime, toIsoDate } from "../../utils/format";
 
-const STATUS_LABEL: Record<string, string> = {
+const STATUS_LABEL: Record<ScheduleStatus, string> = {
   PENDING_APPROVAL: "Chờ duyệt",
   SCHEDULED: "Đã lên lịch",
   COMPLETED: "Đã hoàn thành",
@@ -28,12 +32,21 @@ const STATUS_BADGE_CLASS: Record<string, string> = {
   REJECTED: "status-badge--danger",
 };
 
+const emptyFilters = { classId: "", teacherName: "", status: "" };
+
+function slotLabel(slot: SchedulePayload) {
+  return `${formatDate(slot.sessionDate)} · ${formatTime(slot.startTime)}–${formatTime(slot.endTime)}`;
+}
+
 export function ScheduleManagementPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const [filters, setFilters] = useState(emptyFilters);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
-  const [pendingRequests, setPendingRequests] = useState<Schedule[]>([]);
+  const [rescheduleRequests, setRescheduleRequests] = useState<RescheduleRequest[]>([]);
+  const [reviewing, setReviewing] = useState<number | null>(null);
+  const [rejection, setRejection] = useState<{ request: RescheduleRequest; reason: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
 
@@ -44,12 +57,12 @@ export function ScheduleManagementPage() {
 
   const loadData = useCallback(async () => {
     try {
-      const [upcoming, pending] = await Promise.all([
-        scheduleService.getUpcoming(),
-        scheduleService.getPending(),
+      const [scheduleList, reschedules] = await Promise.all([
+        scheduleService.getAdminSchedules(),
+        scheduleService.getRescheduleRequests(),
       ]);
-      setSchedules(upcoming);
-      setPendingRequests(pending);
+      setSchedules(scheduleList);
+      setRescheduleRequests(reschedules);
     } finally {
       setIsLoading(false);
     }
@@ -58,6 +71,36 @@ export function ScheduleManagementPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  async function approveReschedule(request: RescheduleRequest) {
+    if (!await confirm({ message: `Đổi lịch lớp ${request.className} sang ${slotLabel(request.newSlot)}?`, confirmText: "Duyệt đổi lịch" })) return;
+    setReviewing(request.id);
+    try {
+      await scheduleService.approveReschedule(request.id);
+      await loadData();
+      showToast("Đã duyệt và cập nhật lịch học.");
+    } catch {
+      // The API client displays the conflict or stale-schedule error.
+    } finally {
+      setReviewing(null);
+    }
+  }
+
+  async function rejectReschedule(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!rejection?.reason.trim()) return;
+    setReviewing(rejection.request.id);
+    try {
+      await scheduleService.rejectReschedule(rejection.request.id, rejection.reason.trim());
+      setRejection(null);
+      await loadData();
+      showToast("Đã từ chối đề xuất đổi lịch.");
+    } catch {
+      // Retain the reason for a retry.
+    } finally {
+      setReviewing(null);
+    }
+  }
 
   function openEditForm(schedule: Schedule) {
     setEditingId(schedule.id);
@@ -137,33 +180,13 @@ export function ScheduleManagementPage() {
     }
   }
 
-  async function handleApprove(scheduleId: number) {
-    setPendingActionId(scheduleId);
-    try {
-      await scheduleService.approve(scheduleId);
-      await loadData();
-      showToast("Đã duyệt lịch dạy.");
-    } finally {
-      setPendingActionId(null);
-    }
-  }
-
-  async function handleReject(scheduleId: number) {
-    const ok = await confirm({
-      message: "Từ chối yêu cầu xếp lịch này?",
-      confirmText: "Từ chối",
-      danger: true,
-    });
-    if (!ok) return;
-    setPendingActionId(scheduleId);
-    try {
-      await scheduleService.reject(scheduleId);
-      await loadData();
-      showToast("Đã từ chối lịch dạy.");
-    } finally {
-      setPendingActionId(null);
-    }
-  }
+  const classes = new Map(schedules.map((schedule) => [String(schedule.classId), schedule.className ?? "Lớp #" + schedule.classId]));
+  const teachers = new Set(schedules.flatMap((schedule) => schedule.teacherName ? [schedule.teacherName] : []));
+  const classOptions = Array.from(classes, ([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, "vi"));
+  const teacherOptions = Array.from(teachers, (name) => ({ value: name, label: name }))
+    .sort((a, b) => a.label.localeCompare(b.label, "vi"));
+  const schedulePage = useListPage<Schedule>("/admin/schedules/get-list-schedule", filters, schedules);
 
   if (isLoading) {
     return (
@@ -253,94 +276,113 @@ export function ScheduleManagementPage() {
         </section>
       )}
 
-      <section className="admin-card">
-        <h2>Lịch dạy chờ duyệt ({pendingRequests.length})</h2>
-        {pendingRequests.length === 0 ? (
-          <p className="admin-hint">Không có yêu cầu xếp lịch nào đang chờ duyệt.</p>
-        ) : (
-          <div className="admin-table-wrap">
-            <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption={<>Lịch dạy chờ duyệt ({pendingRequests.length})</>}>
-              <colgroup>
-                <col style={{ width: "20%" }} />
-                <col style={{ width: "16%" }} />
-                <col style={{ width: "16%" }} />
-                <col style={{ width: "26%" }} />
-                <col style={{ width: "22%" }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">Lớp</th>
-                  <th scope="col">Ngày học</th>
-                  <th scope="col">Giờ học</th>
-                  <th scope="col">Ghi chú</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pendingRequests.map((s) => (
-                  <tr key={s.id} onClick={() => navigate(`/admin/classes/${s.classId}`)}>
-                    <td>{s.className ?? `Lớp #${s.classId}`}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
-                    <td className="num">
-                      {formatTime(s.startTime)} - {formatTime(s.endTime)}
-                    </td>
-                    <td>{s.note || "—"}</td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      <div className="admin-actions">
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--success"
-                          disabled={pendingActionId === s.id}
-                          onClick={() => handleApprove(s.id)}
-                        >
-                          Duyệt
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--danger"
-                          disabled={pendingActionId === s.id}
-                          onClick={() => handleReject(s.id)}
-                        >
-                          Từ chối
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
+      <section className="admin-card" aria-labelledby="reschedule-requests-heading">
+        <h2 id="reschedule-requests-heading">Đề xuất đổi lịch ({rescheduleRequests.length})</h2>
+        {rescheduleRequests.length === 0 ? <p className="admin-hint">Chưa có đề xuất đổi lịch chờ duyệt.</p> : (
+          <DataTable className="admin-table" caption="Đề xuất đổi lịch đang chờ duyệt">
+            <thead><tr>
+              <th scope="col">Lớp / Giáo viên</th><th scope="col">Lịch hiện tại</th><th scope="col">Lịch đề xuất</th>
+              <th scope="col">Lý do</th><th scope="col">Thao tác</th>
+            </tr></thead>
+            <tbody>{rescheduleRequests.map(request => (
+              <tr key={request.id}>
+                <td className="admin-table-cell--key admin-table-cell--wrap">
+                  <Link to={`/admin/classes/${request.classId}`}>{request.className}</Link>
+                  <p className="admin-hint">{request.teacherName}</p>
+                </td>
+                <td>{slotLabel(request.oldSlot)}</td>
+                <td className="admin-table-cell--key">{slotLabel(request.newSlot)}</td>
+                <td className="admin-table-cell--wrap">{request.reason}</td>
+                <td><div className="admin-actions">
+                  <button type="button" className="admin-btn admin-btn--success" disabled={reviewing !== null}
+                    onClick={() => void approveReschedule(request)}>Duyệt đổi lịch</button>
+                  <button type="button" className="admin-btn admin-btn--danger" disabled={reviewing !== null}
+                    onClick={() => setRejection({ request, reason: "" })}>Từ chối</button>
+                </div></td>
+              </tr>
+            ))}</tbody>
+          </DataTable>
         )}
       </section>
-
-      <section className="admin-card">
-        <h2>Lịch dạy sắp tới ({schedules.length})</h2>
-        {schedules.length === 0 ? (
-          <p className="admin-hint">Không có buổi dạy nào sắp tới.</p>
+      {rejection && (
+        <Modal title="Từ chối đề xuất đổi lịch" dismissible={reviewing === null} onClose={() => setRejection(null)}>
+          <form className="admin-form" onSubmit={rejectReschedule}>
+            <p>{rejection.request.className} · {slotLabel(rejection.request.newSlot)}</p>
+            <div className="admin-field">
+              <label htmlFor="reschedule-reject-reason">Lý do từ chối</label>
+              <textarea id="reschedule-reject-reason" rows={3} required maxLength={500} value={rejection.reason}
+                onChange={event => setRejection({ ...rejection, reason: event.target.value })} />
+            </div>
+            <div className="admin-form-actions">
+              <button type="submit" disabled={reviewing !== null || !rejection.reason.trim()}
+                className="admin-btn admin-btn--danger">Từ chối đề xuất</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      <section className="admin-card" aria-labelledby="schedule-list-heading">
+        <h2 id="schedule-list-heading">Danh sách lịch dạy</h2>
+        <div className="admin-form" role="search" aria-label="Tìm lịch dạy">
+          <div className="admin-form-grid">
+            <div className="admin-field">
+              <label htmlFor="schedule-filter-class">Lớp</label>
+              <SearchableSelect id="schedule-filter-class" aria-label="Lớp" placeholder="Tất cả lớp"
+                value={filters.classId} options={classOptions} ignoreAccents
+                onChange={(classId) => setFilters({ ...filters, classId })} />
+            </div>
+            <div className="admin-field">
+              <label htmlFor="schedule-filter-teacher">Giáo viên</label>
+              <SearchableSelect id="schedule-filter-teacher" aria-label="Giáo viên" placeholder="Tất cả giáo viên"
+                value={filters.teacherName} options={teacherOptions} ignoreAccents
+                onChange={(teacherName) => setFilters({ ...filters, teacherName })} />
+            </div>
+            <div className="admin-field">
+              <label htmlFor="schedule-filter-status">Trạng thái</label>
+              <SearchableSelect id="schedule-filter-status" aria-label="Trạng thái" placeholder="Tất cả trạng thái"
+                value={filters.status} options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
+                onChange={(status) => setFilters({ ...filters, status })} />
+            </div>
+          </div>
+          <div className="admin-form-actions schedule-filter-actions">
+            <button className="admin-btn admin-btn--neutral" type="button" onClick={() => setFilters(emptyFilters)}>
+              Xoá bộ lọc
+            </button>
+            <p className="admin-hint" role="status">{schedulePage.total} buổi học</p>
+          </div>
+        </div>
+        {schedulePage.loading ? (
+          <p className="admin-hint">Đang tải danh sách…</p>
+        ) : schedulePage.error ? (
+          <button type="button" className="admin-btn admin-btn--neutral" onClick={schedulePage.refresh}>Tải lại danh sách</button>
+        ) : schedulePage.total === 0 ? (
+          <p className="admin-hint">Không có buổi học phù hợp.</p>
         ) : (
           <div className="admin-table-wrap">
-            <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption={<>Lịch dạy sắp tới ({schedules.length})</>}>
+            <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption="Danh sách lịch dạy">
               <colgroup>
-                <col style={{ width: "20%" }} />
+                <col style={{ width: "24%" }} />
                 <col style={{ width: "16%" }} />
-                <col style={{ width: "16%" }} />
-                <col style={{ width: "26%" }} />
+                <col style={{ width: "12%" }} />
+                <col style={{ width: "13%" }} />
+                <col style={{ width: "13%" }} />
                 <col style={{ width: "22%" }} />
               </colgroup>
               <thead>
                 <tr>
                   <th scope="col">Lớp</th>
-                  <th scope="col">Ngày học</th>
+                  <th scope="col">Giáo viên</th>
+                  <th scope="col" aria-sort="descending">Ngày học</th>
                   <th scope="col">Giờ học</th>
                   <th scope="col">Trạng thái</th>
                   <th scope="col">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {schedules.map((s) => (
+                {schedulePage.items.map((s) => (
                   <tr key={s.id} onClick={() => navigate(`/admin/classes/${s.classId}`)}>
-                    <td>{s.className ?? `Lớp #${s.classId}`}</td>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{s.className ?? `Lớp #${s.classId}`}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{s.teacherName || "—"}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>
@@ -388,6 +430,7 @@ export function ScheduleManagementPage() {
             </DataTable>
           </div>
         )}
+        <TablePagination label="Phân trang lịch dạy" {...schedulePage} />
       </section>
     </div>
   );

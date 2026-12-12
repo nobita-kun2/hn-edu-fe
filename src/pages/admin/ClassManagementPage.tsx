@@ -15,7 +15,7 @@ import { adminUserService } from "../../services/adminUserService";
 import type { ClassEntity, ClassFilterParams, ClassStatus, CreateClassPayload } from "../../types/class.types";
 import type { Course } from "../../types/course.types";
 import type { AdminUserResponse } from "../../types/user.types";
-import { digitsOnly, formatCurrency, formatDateTime, formatThousands } from "../../utils/format";
+import { digitsOnly, formatCurrency, formatDate, formatDateTime, formatThousands, toIsoDate } from "../../utils/format";
 
 const emptyFilters = {
   name: "",
@@ -33,6 +33,9 @@ const emptyForm = {
   tuitionFee: "",
   maxStudents: "",
   hasCertificate: false,
+  visibleOnHomepage: true,
+  status: "ACTIVE" as ClassStatus,
+  openingDate: "",
 };
 
 const emptyAssignForm = {
@@ -56,6 +59,7 @@ export function ClassManagementPage() {
   const assignFieldErrors = useFieldErrors();
 
   const [filters, setFilters] = useState(emptyFilters);
+  const [dateFilterRevision, setDateFilterRevision] = useState(0);
   const [isSearching, setIsSearching] = useState(false);
   const searchRequest = useRef<AbortController | null>(null);
   useEffect(() => () => searchRequest.current?.abort(), []);
@@ -115,6 +119,7 @@ export function ClassManagementPage() {
 
   async function handleResetFilters() {
     setFilters(emptyFilters);
+    setDateFilterRevision((revision) => revision + 1);
     await searchClasses();
   }
 
@@ -151,6 +156,9 @@ export function ClassManagementPage() {
       tuitionFee: String(cls.tuitionFee),
       maxStudents: String(cls.maxStudents),
       hasCertificate: cls.hasCertificate,
+      visibleOnHomepage: cls.visibleOnHomepage,
+      status: cls.status,
+      openingDate: cls.openingDate ? toIsoDate(formatDate(cls.openingDate)) : "",
     });
     formFieldErrors.clearAll();
     setIsFormOpen(true);
@@ -186,6 +194,10 @@ export function ClassManagementPage() {
       formFieldErrors.setError("maxStudents", "Vui lòng nhập sĩ số tối đa hợp lệ.");
       hasError = true;
     }
+    if (form.status === "UPCOMING" && !form.openingDate) {
+      formFieldErrors.setError("openingDate", "Vui lòng chọn ngày khai giảng.");
+      hasError = true;
+    }
     if (hasError) return;
 
     setIsSubmitting(true);
@@ -197,7 +209,9 @@ export function ClassManagementPage() {
           tuitionFee,
           maxStudents,
           hasCertificate: form.hasCertificate,
-          visibleOnHomepage: true,
+          visibleOnHomepage: form.visibleOnHomepage,
+          status: form.status,
+          openingDate: form.status === "UPCOMING" ? formatDate(form.openingDate) : undefined,
         });
       } else {
         const payload: CreateClassPayload = {
@@ -207,7 +221,9 @@ export function ClassManagementPage() {
           tuitionFee,
           maxStudents,
           hasCertificate: form.hasCertificate,
-          visibleOnHomepage: true,
+          visibleOnHomepage: form.visibleOnHomepage,
+          status: form.status,
+          openingDate: form.status === "UPCOMING" ? formatDate(form.openingDate) : undefined,
         };
         await classService.createClass(payload);
       }
@@ -215,6 +231,10 @@ export function ClassManagementPage() {
       await loadData();
       showToast(editingId ? "Đã cập nhật lớp học." : "Đã tạo lớp học mới.");
     } catch (error) {
+      if (isAxiosError(error) && error.response?.data?.code === "1089") {
+        formFieldErrors.setError("openingDate", "Ngày khai giảng phải từ hôm nay trở đi.");
+        return;
+      }
       if (isAxiosError(error) && error.response?.data?.code === "1060") {
         formFieldErrors.setError("maxStudents", error.response.data.message);
         document.getElementById("class-max-students")?.focus();
@@ -352,6 +372,7 @@ export function ClassManagementPage() {
             <div className="admin-field">
               <label htmlFor="filter-created-from">Ngày tạo từ</label>
               <DatePicker
+                key={"from-" + dateFilterRevision}
                 id="filter-created-from"
                 value={filters.createdFrom}
                 onChange={(value) => setFilters((f) => ({ ...f, createdFrom: value }))}
@@ -361,6 +382,7 @@ export function ClassManagementPage() {
             <div className="admin-field">
               <label htmlFor="filter-created-to">Ngày tạo đến</label>
               <DatePicker
+                key={"to-" + dateFilterRevision}
                 id="filter-created-to"
                 value={filters.createdTo}
                 onChange={(value) => setFilters((f) => ({ ...f, createdTo: value }))}
@@ -387,6 +409,7 @@ export function ClassManagementPage() {
                 onChange={(v) => setFilters((f) => ({ ...f, status: v as ClassStatus | "" }))}
                 options={[
                   { value: "ACTIVE", label: "Đang mở" },
+                  { value: "UPCOMING", label: "Chuẩn bị khai giảng" },
                   { value: "CLOSED", label: "Đã đóng" },
                 ]}
                 placeholder="-- Tất cả trạng thái --"
@@ -451,6 +474,43 @@ export function ClassManagementPage() {
                 )}
 
                 {formFieldErrors.errors.courseId && <p id={formFieldErrors.errorId("courseId")} className="field-error">{formFieldErrors.errors.courseId}</p>}
+              </div>
+              {form.courseId && (
+                <p>Số buổi học: {courseById.get(Number(form.courseId))?.totalSessions ?? "Chưa cập nhật"}</p>
+              )}
+              {form.status !== "CLOSED" && (
+                <div className="admin-field">
+                  <label htmlFor="class-status">Trạng thái lớp</label>
+                  <select id="class-status" value={form.status} onChange={(event) => {
+                    setForm((current) => ({ ...current, status: event.target.value as ClassStatus }));
+                    formFieldErrors.clearError("openingDate");
+                  }}>
+                    <option value="ACTIVE">Đang hoạt động</option>
+                    <option value="UPCOMING">Chuẩn bị khai giảng</option>
+                  </select>
+                </div>
+              )}
+              {form.status === "UPCOMING" && (
+                <div className="admin-field">
+                  <label htmlFor="class-opening-date">Ngày khai giảng</label>
+                  <DatePicker value={form.openingDate} required
+                    {...formFieldErrors.fieldProps("openingDate", "class-opening-date")}
+                    onChange={(openingDate) => {
+                      setForm((current) => ({ ...current, openingDate }));
+                      formFieldErrors.clearError("openingDate");
+                    }} />
+                  {formFieldErrors.errors.openingDate && (
+                    <p className="field-error" id={formFieldErrors.errorId("openingDate")}>{formFieldErrors.errors.openingDate}</p>
+                  )}
+                </div>
+              )}
+
+              <div className="admin-field">
+                <label className="admin-checkbox-label">
+                  <input type="checkbox" checked={form.visibleOnHomepage}
+                    onChange={(event) => setForm((current) => ({ ...current, visibleOnHomepage: event.target.checked }))} />
+                  Hiển thị công khai trong khóa học
+                </label>
               </div>
 
               <div className="admin-field">
@@ -604,8 +664,8 @@ export function ClassManagementPage() {
                           className={removeSelection.has(s.id) ? "admin-table-row--selected" : undefined}
                           onClick={() => toggleRemoveSelection(s.id)}
                         >
-                          <td>{s.fullName}</td>
-                          <td>{s.username}</td>
+                          <td className="admin-table-cell--key">{s.fullName}</td>
+                          <td className="admin-table-cell--key admin-table-cell--wrap">{s.username}</td>
                           <td>{s.phone || "—"}</td>
                         </tr>
                       ))}
@@ -652,21 +712,21 @@ export function ClassManagementPage() {
                 const course = courseById.get(cls.courseId);
                 return (
                   <tr key={cls.id} onClick={() => navigate(`/admin/classes/${cls.id}`)}>
-                    <td>{cls.name}</td>
-                    <td>{course?.name ?? "—"}</td>
-                    <td>{cls.teacherName ?? "—"}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{cls.name}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{course?.name ?? "—"}</td>
+                    <td className="admin-table-cell--key admin-table-cell--wrap">{cls.teacherName ?? "—"}</td>
                     <td className="num">{formatCurrency(cls.tuitionFee)}</td>
                     <td className="num">
                       {cls.currentStudents}/{cls.maxStudents}
                     </td>
                     <td>
                       <span
-                        className={`status-badge ${cls.status === "ACTIVE" ? "status-badge--success" : "status-badge--danger"}`}
+                        className={`status-badge ${cls.status === "ACTIVE" ? "status-badge--success" : cls.status === "CLOSED" ? "status-badge--danger" : ""}`}
                       >
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                           <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
                         </svg>
-                        {cls.status === "ACTIVE" ? "Đang mở" : "Đã đóng"}
+                        {cls.status === "ACTIVE" ? "Đang hoạt động" : cls.status === "UPCOMING" ? "Chuẩn bị khai giảng" : "Đã đóng"}
                       </span>
                     </td>
                     <td>{formatDateTime(cls.createdAt)}</td>
@@ -675,7 +735,7 @@ export function ClassManagementPage() {
                         <Link to={`/admin/classes/${cls.id}`} className="admin-btn admin-btn--neutral">
                           Xem lịch
                         </Link>
-                        {cls.status === "ACTIVE" && (
+                        {cls.status !== "CLOSED" && (
                           <>
                             <button
                               type="button"

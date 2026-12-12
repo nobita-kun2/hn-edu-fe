@@ -238,7 +238,7 @@ export function RevenueReportPage() {
               <tbody>
                 {byClass.map((c) => (
                   <tr key={c.classId}>
-                    <td>{c.className}</td>
+                    <td className="admin-table-cell--key">{c.className}</td>
                     <td className="num">{formatCurrency(c.paid)}</td>
                     <td className="num">{formatCurrency(c.pending)}</td>
                     <td className="num">{formatCurrency(c.overdue)}</td>

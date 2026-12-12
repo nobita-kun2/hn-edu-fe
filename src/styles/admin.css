@@ -53,6 +53,18 @@
   letter-spacing: 0.02em;
 }
 
+.admin-table .admin-table-cell--wrap {
+  min-width: 90px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-table .admin-table-cell--key {
+  font-size: 13.5px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
 .admin-table td.num {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -83,13 +95,7 @@
   transition: background-color 120ms ease;
 }
 
-.admin-table--selectable tbody tr:hover,
-.admin-table--clickable tbody tr:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-muted));
-}
-
-.admin-table-row--selected,
-.admin-table--selectable tbody tr.admin-table-row--selected:hover {
+.admin-table-row--selected {
   background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
@@ -181,11 +187,12 @@
 
 .admin-form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 14px;
 }
 
 .admin-field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -222,9 +229,50 @@
   border-color: var(--color-danger);
 }
 
+.admin-field > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select),
+.admin-field :is(.date-picker-input, .time-picker-input, .searchable-select-trigger) {
+  box-sizing: border-box;
+  block-size: 2.75rem;
+  padding-block: 0;
+}
+
+.admin-field :is(.date-picker-input, .time-picker-input) {
+  font-size: 14px;
+}
+
+@media (pointer: coarse) {
+  .admin-field :is(.date-picker-input, .time-picker-input) {
+    font-size: 1rem;
+  }
+}
+
+.admin-field > input::placeholder,
+.admin-field .searchable-select-placeholder {
+  color: var(--color-ink-soft);
+  opacity: 1;
+}
+
+.admin-program-form-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.admin-program-form-grid textarea {
+  resize: vertical;
+}
+
 .admin-form-actions {
   display: flex;
   gap: 10px;
+}
+
+.schedule-filter-actions,
+.admin-list-filters {
+  margin-bottom: 14px;
+}
+
+.schedule-filter-actions,
+.admin-list-filters .admin-form-actions {
+  align-items: center;
 }
 
 .admin-form-actions--center {
@@ -354,14 +402,26 @@
 
 .dashboard-split {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin-top: 16px;
 }
 
+.dashboard-schedule-header { margin-bottom: 8px; }
+.dashboard-schedule-header h2 { margin: 0; }
+.dashboard-schedule-link { min-height: 36px; }
+.dashboard-schedule-link:hover {
+  background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+  color: var(--color-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard-schedule-link svg { transition: transform 160ms ease; }
+  .dashboard-schedule-link:hover svg { transform: translateX(3px); }
+}
+
 @media (max-width: 768px) {
   .dashboard-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -681,5 +741,87 @@
 
   .certificate-card-print {
     display: none;
+  }
+}
+
+.admin-course-form-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+}
+
+.admin-course-visibility {
+  grid-column: 1 / -1;
+}
+
+.admin-course-form-grid textarea,
+.admin-course-session-grid textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.admin-course-session-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.admin-course-sessions {
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.admin-course-sessions legend {
+  font-weight: 700;
+  padding-inline: 6px;
+}
+
+.admin-course-sessions-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.admin-course-sessions-nav .admin-btn {
+  width: min(100%, 88px);
+  min-height: 44px;
+  justify-content: center;
+}
+
+.admin-course-sessions-nav .admin-btn:last-child {
+  justify-self: end;
+}
+
+.admin-course-table th:first-child,
+.admin-course-table td:first-child,
+.admin-course-table th:nth-child(2),
+.admin-course-table td:nth-child(2),
+.admin-course-table th:nth-child(4),
+.admin-course-table .admin-course-description {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-course-table .admin-course-description {
+  min-inline-size: 170px;
+  max-inline-size: 34ch;
+}
+
+@media (max-width: 900px) {
+  .admin-course-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-course-form-grid,
+  .admin-course-session-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

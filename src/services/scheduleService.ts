@@ -16,7 +16,32 @@ function toRequestPayload(payload: SchedulePayload) {
   };
 }
 
+export interface RescheduleRequest {
+  id: number;
+  scheduleId: number;
+  classId: number;
+  className: string;
+  teacherName: string;
+  oldSlot: SchedulePayload;
+  newSlot: SchedulePayload;
+  reason: string;
+}
+
 export const scheduleService = {
+  requestReschedule: (scheduleId: number, payload: SchedulePayload & { reason: string }) =>
+    api.post("/schedules/create-reschedule-request", toRequestPayload(payload), { params: { scheduleId } }),
+  getMyRescheduleRequests: (classId: number) =>
+    api.get<ApiResponse<RescheduleRequest[]>>("/schedules/get-list-my-reschedule-request", { params: { classId } })
+      .then(res => res.data.result),
+  getRescheduleRequests: () =>
+    api.get<ApiResponse<RescheduleRequest[]>>("/schedules/get-list-reschedule-request").then(res => res.data.result),
+  approveReschedule: (requestId: number) =>
+    api.post("/schedules/approve-reschedule-request", undefined, { params: { requestId } }),
+  rejectReschedule: (requestId: number, reason: string) =>
+    api.post("/schedules/reject-reschedule-request", { reason }, { params: { requestId } }),
+  getAdminSchedules: () =>
+    api.get<ApiResponse<Schedule[]>>("/admin/schedules/get-list-schedule").then((res) => res.data.result),
+
   getUpcoming: () =>
     api.get<ApiResponse<Schedule[]>>("/schedules/get-list-upcoming-schedule").then((res) => res.data.result),
 
@@ -28,11 +53,6 @@ export const scheduleService = {
   create: (classId: number, payload: SchedulePayload) =>
     api
       .post<ApiResponse<Schedule>>(`/admin/classes/create-schedule?classId=${classId}`, toRequestPayload(payload))
-      .then((res) => res.data.result),
-
-  requestSchedule: (classId: number, payload: SchedulePayload) =>
-    api
-      .post<ApiResponse<Schedule>>("/classes/request-class-schedule", toRequestPayload(payload), { params: { classId } })
       .then((res) => res.data.result),
 
   reschedule: (id: number, payload: SchedulePayload) =>
@@ -47,15 +67,4 @@ export const scheduleService = {
 
   complete: (id: number) =>
     api.post<ApiResponse<Schedule>>(`/schedules/complete-schedule?scheduleId=${id}`).then((res) => res.data.result),
-
-  getPending: () =>
-    api.get<ApiResponse<Schedule[]>>("/admin/schedules/get-list-pending-schedule").then((res) => res.data.result),
-
-  approve: (id: number) =>
-    api
-      .post<ApiResponse<Schedule>>(`/admin/schedules/approve-schedule?scheduleId=${id}`)
-      .then((res) => res.data.result),
-
-  reject: (id: number) =>
-    api.post<ApiResponse<Schedule>>(`/admin/schedules/reject-schedule?scheduleId=${id}`).then((res) => res.data.result),
 };

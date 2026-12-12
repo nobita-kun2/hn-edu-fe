@@ -116,7 +116,7 @@ export function StudentClassMaterialsPage() {
               <tbody>
                 {schedules.map((s) => (
                   <tr key={s.id}>
-                    <td>{formatDate(s.sessionDate)}</td>
+                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
                     <td className="num">
                       {formatTime(s.startTime)} - {formatTime(s.endTime)}
                     </td>

@@ -33,6 +33,27 @@ export function formatTime(time: string): string {
   return time.slice(0, 5);
 }
 
+function vietnamScheduleNow() {
+  const now = new Date();
+  const date = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit", month: "2-digit", year: "numeric" }).format(now);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+  return { date, time };
+}
+
+export function isScheduleInProgress(schedule: { status: string; sessionDate: string; startTime: string; endTime: string }) {
+  const { date, time } = vietnamScheduleNow();
+  return schedule.status === "SCHEDULED" && formatDate(schedule.sessionDate) === date
+    && time >= formatTime(schedule.startTime) && time < formatTime(schedule.endTime);
+}
+
+export function isScheduleUpcoming(schedule: { status: string; sessionDate: string; startTime: string }) {
+  const { date, time } = vietnamScheduleNow();
+  return schedule.status === "SCHEDULED"
+    && `${toIsoDate(formatDate(schedule.sessionDate))}T${formatTime(schedule.startTime)}` > `${toIsoDate(date)}T${time}`;
+}
+
 /** Converts the backend's LocalDate wire format (dd/MM/yyyy) to ISO ("2026-09-15") for DatePicker. */
 export function toIsoDate(dmyDate: string): string {
   const [d, m, y] = dmyDate.split("/").map(Number);

@@ -103,13 +103,13 @@ export function StudentClassQuizzesPage() {
               <tbody>
                 {quizzes.map((quiz) => (
                   <tr key={quiz.id}>
-                    <td>{quiz.title}</td>
+                    <td className="admin-table-cell--key">{quiz.title}</td>
                     <td>
                       <span className={`status-badge ${quiz.courseId ? "status-badge--info" : "status-badge--success"}`}>
                         {quiz.courseId ? "Khoá học" : "Lớp học"}
                       </span>
                     </td>
-                    <td>{SKILL_LABEL[quiz.skillType]}</td>
+                    <td className="admin-table-cell--key">{SKILL_LABEL[quiz.skillType]}</td>
                     <td>{quiz.dueDate ? formatDateTime(quiz.dueDate) : "—"}</td>
                     <td className="num">
                       {quiz.timeLimitMinutes ? `${quiz.timeLimitMinutes} phút` : "Không giới hạn"}
