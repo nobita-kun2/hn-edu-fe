@@ -1,3 +1,4 @@
+import { type AxiosProgressEvent } from "axios";
 import { api } from "./api";
 import type { ApiResponse } from "../types/user.types";
 
@@ -24,11 +25,11 @@ export const testimonialService = {
     .then(({ data }) => data.result),
   list: (signal?: AbortSignal) => api.get<ApiResponse<Testimonial[]>>("/admin/testimonials/get-list-testimonial", { signal })
     .then(({ data }) => data.result),
-  create: (draft: TestimonialDraft, image?: File) =>
-    api.post<ApiResponse<Testimonial>>("/admin/testimonials/create-testimonial", form(draft, image))
+  create: (draft: TestimonialDraft, image?: File, onUploadProgress?: (event: AxiosProgressEvent) => void) =>
+    api.post<ApiResponse<Testimonial>>("/admin/testimonials/create-testimonial", form(draft, image), { onUploadProgress })
       .then(({ data }) => data.result),
-  update: (testimonialId: number, draft: TestimonialDraft, image?: File) =>
-    api.put<ApiResponse<Testimonial>>("/admin/testimonials/update-testimonial", form(draft, image), { params: { testimonialId } })
+  update: (testimonialId: number, draft: TestimonialDraft, image?: File, onUploadProgress?: (event: AxiosProgressEvent) => void) =>
+    api.put<ApiResponse<Testimonial>>("/admin/testimonials/update-testimonial", form(draft, image), { onUploadProgress, params: { testimonialId } })
       .then(({ data }) => data.result),
   remove: (testimonialId: number) =>
     api.delete("/admin/testimonials/delete-testimonial", { params: { testimonialId } }),

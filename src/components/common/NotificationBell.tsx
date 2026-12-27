@@ -1,3 +1,6 @@
+import { Skeleton } from "../motion/SkeletonHandoff";
+import { AnimatedMenu } from "../motion/AnimatedMenu";
+import { AnimatePresence } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../../hooks/useNotifications";
@@ -47,8 +50,8 @@ export function NotificationBell() {
         {inbox.unread > 0 && <span className="notification-bell-badge" aria-hidden="true">{inbox.unread > 99 ? "99+" : inbox.unread}</span>}
       </button>
       <span className="notification-sr-only" role="status" aria-atomic="true">{inbox.unread} thông báo chưa đọc</span>
-      {isOpen && (
-        <section id="notification-panel" className="notification-panel" aria-label="Danh sách thông báo" aria-busy={inbox.loading || busy}>
+      <AnimatePresence>{isOpen && (
+        <AnimatedMenu notification busy={inbox.loading || busy}>
           <div className="notification-panel-header">
             <h3>Thông báo</h3>
             {inbox.unread > 0 && <button type="button" className="notification-mark-all" disabled={busy}
@@ -60,7 +63,7 @@ export function NotificationBell() {
             <button type="button" className="notification-mark-all" disabled={inbox.loading}
               onClick={() => { setActionError(false); void inbox.refresh(); }}>Thử lại</button>
           </div>}
-          {inbox.loading && inbox.items.length === 0 ? <p className="notification-empty" role="status">Đang tải thông báo…</p>
+          {inbox.loading && inbox.items.length === 0 ? <Skeleton label="Đang tải thông báo…" shape="compact" />
             : !inbox.error && inbox.items.length === 0 ? <p className="notification-empty">Chưa có thông báo. Các cập nhật mới sẽ xuất hiện tại đây.</p>
             : <ul className="notification-list">
               {inbox.items.map(n => <li key={n.id}>
@@ -81,8 +84,8 @@ export function NotificationBell() {
             </ul>}
           {inbox.hasMore && <button type="button" className="notification-mark-all notification-more" disabled={inbox.loading}
             onClick={() => void inbox.more()}>{inbox.loading ? "Đang tải…" : "Xem thêm"}</button>}
-        </section>
-      )}
+        </AnimatedMenu>
+      )}</AnimatePresence>
     </div>
   );
 }

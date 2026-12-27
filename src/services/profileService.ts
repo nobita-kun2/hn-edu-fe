@@ -1,3 +1,4 @@
+import { type AxiosProgressEvent } from "axios";
 import { api } from "./api";
 import type {
   ApiResponse,
@@ -19,11 +20,11 @@ export const profileService = {
       .post<ApiResponse<UserProfileResponse>>("/profile/update-profile", payload)
       .then((res) => res.data.result),
 
-  uploadAvatar: (file: File) => {
+  uploadAvatar: (file: File, onUploadProgress?: (event: AxiosProgressEvent) => void) => {
     const formData = new FormData();
     formData.append("file", file);
     return api
-      .post<ApiResponse<UserProfileResponse>>("/profile/upload-avatar", formData, { timeout: 120000 })
+      .post<ApiResponse<UserProfileResponse>>("/profile/upload-avatar", formData, { onUploadProgress, timeout: 120000 })
       .then((res) => res.data.result);
   },
 

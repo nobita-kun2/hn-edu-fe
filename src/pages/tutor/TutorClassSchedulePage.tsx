@@ -1,3 +1,4 @@
+import { RescheduleHistory } from "../../components/common/RescheduleHistory";
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -258,7 +259,7 @@ export function TutorClassSchedulePage() {
       )}
 
       <section className="admin-card">
-        <h2>Lịch dạy ({schedules.length})</h2>
+        <div className="admin-page-header"><h2>Lịch dạy ({schedules.length})</h2><RescheduleHistory classId={classId} /></div>
         {schedules.length === 0 ? (
           <p className="admin-hint">Lớp học chưa có buổi dạy nào được xếp lịch.</p>
         ) : (

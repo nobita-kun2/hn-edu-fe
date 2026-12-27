@@ -1,4 +1,5 @@
 .toast-container {
+  pointer-events: none;
   position: fixed;
   top: 0;
   right: 16px;
@@ -12,6 +13,7 @@
 }
 
 .toast {
+  pointer-events: auto;
   position: relative;
   display: flex;
   align-items: flex-start;

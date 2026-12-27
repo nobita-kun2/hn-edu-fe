@@ -1,3 +1,4 @@
+import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { quizService } from "../../services/quizService";
@@ -89,7 +90,7 @@ export function QuizTakePage() {
   return <div className="admin-page">
     <BackButton /><h1>{quiz?.title ?? "Làm bài quiz"}</h1>
     {error && <p className="form-error" role="alert">{error}</p>}
-    {!quiz || !attempt ? <p role="status">Đang tải bài làm…</p>
+    {!quiz || !attempt ? <Skeleton label="Đang tải bài làm…" shape="compact" />
       : attempt.status === "NOT_STARTED" ? <section className="admin-card">
         <h2>Sẵn sàng làm bài?</h2>
         <p>Thời lượng: {quiz.timeLimitMinutes ? `${quiz.timeLimitMinutes} phút` : "Không giới hạn"}. Thời gian bắt đầu tính khi bấm nút bên dưới. Hạn nộp của quiz có thể kết thúc bài sớm hơn.</p>

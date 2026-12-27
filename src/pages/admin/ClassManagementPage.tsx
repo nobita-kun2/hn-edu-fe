@@ -1,3 +1,4 @@
+import { AnimatedToggle, ExpandableSearch } from "../../components/motion/Controls";
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -310,6 +311,7 @@ export function ClassManagementPage() {
     const ok = await confirm({
       message: `Gỡ ${removeSelection.size} học viên đã chọn khỏi lớp này?`,
       confirmText: "Gỡ khỏi lớp",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;
@@ -349,7 +351,7 @@ export function ClassManagementPage() {
           <div className="admin-form-grid">
             <div className="admin-field">
               <label htmlFor="filter-name">Tên lớp</label>
-              <input
+              <ExpandableSearch
                 id="filter-name"
                 type="text"
                 placeholder="Tìm theo tên lớp"
@@ -360,7 +362,7 @@ export function ClassManagementPage() {
 
             <div className="admin-field">
               <label htmlFor="filter-teacher-name">Giáo viên</label>
-              <input
+              <ExpandableSearch
                 id="filter-teacher-name"
                 type="text"
                 placeholder="Tìm theo tên giáo viên"
@@ -507,7 +509,7 @@ export function ClassManagementPage() {
 
               <div className="admin-field">
                 <label className="admin-checkbox-label">
-                  <input type="checkbox" checked={form.visibleOnHomepage}
+                  <AnimatedToggle type="checkbox" checked={form.visibleOnHomepage}
                     onChange={(event) => setForm((current) => ({ ...current, visibleOnHomepage: event.target.checked }))} />
                   Hiển thị công khai trong khóa học
                 </label>
@@ -566,7 +568,7 @@ export function ClassManagementPage() {
 
               <div className="admin-field">
                 <label className="admin-checkbox-label" htmlFor="class-has-certificate">
-                  <input
+                  <AnimatedToggle
                     id="class-has-certificate"
                     type="checkbox"
                     checked={form.hasCertificate}

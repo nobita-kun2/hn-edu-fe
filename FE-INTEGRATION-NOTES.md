@@ -263,10 +263,10 @@ Mỗi câu hỏi **phải có đúng 1** `isCorrect: true`.
 **Response**:
 - `QuizResponse`: `{id, classId, courseId, title, skillType, createdBy, dueDate, timeLimitMinutes, createdAt, questions: [QuizQuestionResponse], submitted, score}` — đúng 1 trong 2 field `classId`/`courseId` có giá trị, field còn lại là `null` tuỳ quiz thuộc lớp hay thuộc khoá học.
   - `submitted` (Boolean) và `score` (BigDecimal): **chỉ có giá trị khi request là của STUDENT và gọi qua `GET /api/quizzes/get-list-class-quiz?classId={classId}`** — `submitted=true/false` tuỳ đã nộp bài hay chưa, `score` là điểm nếu đã nộp (null nếu chưa nộp). Ở mọi trường hợp/endpoint khác (ADMIN/TEACHER xem, hoặc `GET /api/quizzes/get-quiz?quizId={quizId}`, `GET /api/quizzes/get-list-course-quiz?courseId={courseId}`), 2 field này luôn là `null` (không áp dụng).
-- `QuizQuestionResponse`: `{id, questionText, orderIndex, choices: [QuizChoiceResponse]}`
+- `QuizQuestionResponse`: `{id, questionText, explanation, orderIndex, choices: [QuizChoiceResponse]}`
 - `QuizChoiceResponse`: `{id, choiceText, isCorrect}` — Student xem trước khi nộp bài sẽ luôn thấy `isCorrect: false`
 - `QuizSubmissionResponse`: `{id, quizId, studentUserId, studentName, submittedAt, score, totalCorrect, totalQuestions, answers: [QuizAnswerResultResponse]}`
-- `QuizAnswerResultResponse`: `{questionId, questionText, selectedChoiceId, selectedChoiceText, correctChoiceId, correctChoiceText, isCorrect}`
+- `QuizAnswerResultResponse`: `{questionId, questionText, explanation, selectedChoiceId, selectedChoiceText, correctChoiceId, correctChoiceText, isCorrect}`
 - `QuestionStatResponse`: `{questionId, questionText, totalSubmissions, totalCorrect, correctPercentage}`
 
 ## 6. Học liệu (Course Documents) — 3 cấp: Course / Class / Schedule
@@ -411,3 +411,17 @@ Toàn bộ lỗi trả về dạng `{"code": "<mã>", "message": "<mô tả>"}` 
 - Parent deletion returns 409/1058 or 1059 when dependencies exist. Capacity reduction below ACTIVE enrollment returns 409/1060. Preserve the row/form on rejection and display `message`.
 - Malformed JSON/date/query conversion returns 400/1001. Schedule conflicts, including conflicting teacher reassignment, return 409/1022.
 - Successful request/response shapes are unchanged. Permissions and invalid-write rejection are stricter. Writes are serialized in PostgreSQL; concurrent requests can now receive the documented conflicts instead of both succeeding.
+
+## Tổng kết lớp, lịch sử đổi lịch và giải thích quiz
+
+- ADMIN và TEACHER dùng GET `/api/quizzes/get-class-report?classId=…`. Kết quả gồm `students`, `quizzes`, `submissions`, `questions` và `attendance` (scheduleId, date, startTime, studentId, status). Chỉ tính ghi danh ACTIVE và buổi SCHEDULED hoặc COMPLETED. FE xuất Excel và PDF từ dữ liệu lớp này.
+- **Thay đổi tương thích** — Khi TEACHER đọc quiz cấp khóa bằng GET `/api/quizzes/get-list-submission` hoặc `/api/quizzes/get-quiz-statistics`, gửi cả `quizId` và `classId`. Thiếu lớp hoặc sai quyền trả 403 (1024). Quiz riêng dùng lớp gắn với quiz. ADMIN có thể bỏ classId để xem toàn bộ.
+- GET `/api/schedules/get-reschedule-history` trả đề xuất mới nhất trước, có status, requestedAt, reviewedAt và rejectionReason. TEACHER cần classId và chỉ thấy đề xuất của mình ở lớp phụ trách. ADMIN có thể lọc classId. Các API danh sách chờ duyệt giữ nguyên.
+- POST `/api/quizzes/create-class-quiz`, POST `/api/quizzes/create-course-quiz` và PUT `/api/quizzes/update-quiz` nhận `questions[].explanation` tùy chọn, tối đa 2.000 ký tự. STUDENT chỉ nhận giải thích trong kết quả đã nộp, trường `answers[].explanation`. GET `/api/quizzes/get-list-class-quiz` trả thêm submittedAt của bài đã nộp cho học viên.
+- Database cũ cần chạy `hn-edu-be/src/main/resources/db/add-quiz-explanation.sql` trước khi khởi động phiên bản mới.
+
+### Kiểm tra tổng kết từ giao diện
+
+1. Từ chi tiết buổi học, mở kết quả quiz và kiểm tra cả classId lẫn quizId trên URL. Đổi lớp và xác nhận kết quả của lớp trước đã được thay thế.
+2. So sánh cùng một lớp tại `/tutor/quizzes/results?classId=…` và `/admin/quizzes/results?classId=…`. Kiểm tra số lượt nộp, điểm trung bình, lịch sử điểm danh và tệp xuất. FE tạo Excel và PDF từ phản hồi tổng kết.
+3. Mở `/student` bằng tài khoản đã nộp bài. Đối chiếu điểm theo ngày với `/student/quizzes/{quizId}/result`. Chỉ xem được giải thích sau khi nộp và khi câu hỏi có giải thích.

@@ -33,6 +33,7 @@ interface ChoiceDraft {
 
 interface QuestionDraft {
   questionText: string;
+  explanation?: string;
   choices: ChoiceDraft[];
 }
 
@@ -67,6 +68,7 @@ function quizDraft(quiz: Quiz) {
     timeLimitMinutes: quiz.timeLimitMinutes ? String(quiz.timeLimitMinutes) : "",
     questions: quiz.questions.map((q) => ({
       questionText: q.questionText,
+      explanation: q.explanation ?? "",
       choices: q.choices.map((c) => ({ choiceText: c.choiceText, isCorrect: c.isCorrect })),
     })),
   };
@@ -271,6 +273,7 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
       timeLimitMinutes: form.timeLimitMinutes ? Number(form.timeLimitMinutes) : undefined,
       questions: form.questions.map((q) => ({
         questionText: q.questionText,
+        explanation: q.explanation?.trim() || undefined,
         choices: q.choices.map((c) => ({ choiceText: c.choiceText, isCorrect: c.isCorrect })),
       })),
     };
@@ -300,6 +303,7 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
     const ok = await confirm({
       message: "Xoá quiz này? Hành động không thể hoàn tác.",
       confirmText: "Xoá",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;
@@ -443,6 +447,16 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
               >
                 + Thêm lựa chọn
               </button>
+            </div>
+            <div className="admin-field">
+              <label htmlFor={`explanation-${qIdx}`}>Giải thích đáp án (sau khi nộp bài)</label>
+              <textarea id={`explanation-${qIdx}`} rows={2} maxLength={2000}
+                placeholder="Vì sao đáp án này đúng?" value={q.explanation ?? ""}
+                onChange={(event) => {
+                  const explanation = event.target.value;
+                  setForm((draft) => ({ ...draft, questions: draft.questions.map((item, index) =>
+                    index === qIdx ? { ...item, explanation } : item) }));
+                }} />
             </div>
           </div>
         ))}

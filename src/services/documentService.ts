@@ -1,3 +1,4 @@
+import { type AxiosProgressEvent } from "axios";
 import { api } from "./api";
 import type { AddVideoLinkPayload, CourseDocument } from "../types/document.types";
 import type { ApiResponse } from "../types/user.types";
@@ -18,27 +19,27 @@ export const documentService = {
       .get<ApiResponse<CourseDocument[]>>(`/documents/get-list-course-document?courseId=${courseId}`)
       .then((res) => res.data.result),
 
-  uploadForClass: (classId: number, file: File) => {
+  uploadForClass: (classId: number, file: File, onUploadProgress?: (event: AxiosProgressEvent) => void) => {
     const formData = new FormData();
     formData.append("file", file);
     return api
-      .post<ApiResponse<CourseDocument>>(`/documents/upload-class-document?classId=${classId}`, formData, { timeout: 120000 })
+      .post<ApiResponse<CourseDocument>>(`/documents/upload-class-document?classId=${classId}`, formData, { onUploadProgress, timeout: 120000 })
       .then((res) => res.data.result);
   },
 
-  uploadForSchedule: (scheduleId: number, file: File) => {
+  uploadForSchedule: (scheduleId: number, file: File, onUploadProgress?: (event: AxiosProgressEvent) => void) => {
     const formData = new FormData();
     formData.append("file", file);
     return api
-      .post<ApiResponse<CourseDocument>>(`/documents/upload-schedule-document?scheduleId=${scheduleId}`, formData, { timeout: 120000 })
+      .post<ApiResponse<CourseDocument>>(`/documents/upload-schedule-document?scheduleId=${scheduleId}`, formData, { onUploadProgress, timeout: 120000 })
       .then((res) => res.data.result);
   },
 
-  uploadForCourse: (courseId: number, file: File) => {
+  uploadForCourse: (courseId: number, file: File, onUploadProgress?: (event: AxiosProgressEvent) => void) => {
     const formData = new FormData();
     formData.append("file", file);
     return api
-      .post<ApiResponse<CourseDocument>>(`/documents/upload-course-document?courseId=${courseId}`, formData, { timeout: 120000 })
+      .post<ApiResponse<CourseDocument>>(`/documents/upload-course-document?courseId=${courseId}`, formData, { onUploadProgress, timeout: 120000 })
       .then((res) => res.data.result);
   },
 

@@ -1,8 +1,10 @@
+import { useUploadProgress } from "../../hooks/useUploadProgress";
+import { ProgressButton } from "../motion/ProgressButton";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { isAxiosError } from "axios";
 import { documentService } from "../../services/documentService";
 import { DocumentPreviewModal } from "./DocumentPreviewModal";
-import { LoadingIndicator } from "./LoadingIndicator";
+import { InlineSpinner, LoadingIndicator } from "./LoadingIndicator";
 import { useToast } from "../../hooks/useToast";
 import { useConfirm } from "../../hooks/useConfirm";
 import type { CourseDocument, DocumentFileType } from "../../types/document.types";
@@ -49,7 +51,7 @@ function AudioPlayerItem({ id }: { id: number }) {
   }, [id]);
 
   if (error) return <p className="form-error">{error}</p>;
-  if (!blobUrl) return <LoadingIndicator label="Đang tải âm thanh..." />;
+  if (!blobUrl) return <InlineSpinner label="Đang tải âm thanh..." />;
   return <audio controls className="doc-audio-player" src={blobUrl} />;
 }
 
@@ -58,6 +60,7 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
   const confirm = useConfirm();
   const [documents, setDocuments] = useState<CourseDocument[]>(initialDocuments ?? []);
   const [isLoading, setIsLoading] = useState(initialDocuments === undefined);
+  const upload = useUploadProgress();
   const [isUploading, setIsUploading] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
   const [linkForm, setLinkForm] = useState({ fileName: "", url: "" });
@@ -97,13 +100,19 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (isUploading) return;
+    upload.reset();
     setIsUploading(true);
     try {
-      if (courseId !== undefined) await documentService.uploadForCourse(courseId, file);
-      else if (classId !== undefined) await documentService.uploadForClass(classId, file);
-      else await documentService.uploadForSchedule(scheduleId as number, file);
+      if (courseId !== undefined) await documentService.uploadForCourse(courseId, file, upload.onProgress);
+      else if (classId !== undefined) await documentService.uploadForClass(classId, file, upload.onProgress);
+      else await documentService.uploadForSchedule(scheduleId as number, file, upload.onProgress);
       await loadData();
       showToast("Đã tải học liệu lên thành công.");
+      upload.setOutcome("success");
+    } catch {
+      // The API interceptor also surfaces server-provided validation details.
+      upload.setOutcome("error");
     } finally {
       setIsUploading(false);
     }
@@ -129,6 +138,7 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
     const ok = await confirm({
       message: "Xoá học liệu này? Hành động không thể hoàn tác.",
       confirmText: "Xoá",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;
@@ -170,14 +180,14 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
       {canManage && (
         <div className="doc-list-manage">
           <div className="admin-actions">
-            <button
+            <ProgressButton busy={isUploading} percent={upload.percent} outcome={upload.outcome}
               type="button"
               className="admin-btn admin-btn--primary"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
             >
-              {isUploading ? "Đang tải lên..." : "+ Tải file (PDF/Ảnh/MP3)"}
-            </button>
+              + Tải file (PDF/Ảnh/MP3)
+            </ProgressButton>
             <input
               ref={fileInputRef}
               type="file"

@@ -13,7 +13,19 @@ function toRequestPayload(payload: QuizPayload) {
   return { ...payload, dueDate: payload.dueDate ? formatDateTime(payload.dueDate) : undefined };
 }
 
+export interface ClassReport {
+  attendance: { scheduleId: number; date: string; startTime: string; studentId: number; status: "PRESENT" | "ABSENT" | "LATE" }[];
+  students: { id: number; name: string; present: number; late: number; absent: number }[];
+  quizzes: { id: number; title: string; shared: boolean }[];
+  submissions: Omit<QuizSubmission, "answers" | "studentName">[];
+  questions: (Omit<QuestionStat, "correctPercentage"> & { quizId: number })[];
+}
+
 export const quizService = {
+  getClassReport: (classId: number) =>
+    api.get<ApiResponse<ClassReport>>("/quizzes/get-class-report", { params: { classId } })
+      .then((res) => res.data.result),
+
   getQuizzesByClass: (classId: number) =>
     api.get<ApiResponse<Quiz[]>>(`/quizzes/get-list-class-quiz?classId=${classId}`).then((res) => res.data.result),
 
@@ -45,9 +57,9 @@ export const quizService = {
       .post<ApiResponse<QuizSubmission>>(`/quizzes/submit-quiz?quizId=${id}`, { answers })
       .then((res) => res.data.result),
 
-  getSubmissions: (id: number) =>
+  getSubmissions: (id: number, classId?: number) =>
     api
-      .get<ApiResponse<QuizSubmission[]>>(`/quizzes/get-list-submission?quizId=${id}`)
+      .get<ApiResponse<QuizSubmission[]>>("/quizzes/get-list-submission", { params: { quizId: id, classId } })
       .then((res) => res.data.result),
 
   getMySubmission: (id: number) =>
@@ -59,8 +71,8 @@ export const quizService = {
         throw err;
       }),
 
-  getStatistics: (id: number) =>
+  getStatistics: (id: number, classId?: number) =>
     api
-      .get<ApiResponse<QuestionStat[]>>(`/quizzes/get-quiz-statistics?quizId=${id}`)
+      .get<ApiResponse<QuestionStat[]>>("/quizzes/get-quiz-statistics", { params: { quizId: id, classId } })
       .then((res) => res.data.result),
 };

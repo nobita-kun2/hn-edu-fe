@@ -1,3 +1,4 @@
+import { ExpandableSearch } from "../../components/motion/Controls";
 import { useId, type ReactNode } from "react";
 
 interface AdminListFiltersProps {
@@ -16,7 +17,7 @@ export function AdminListFilters({ label, query, onQueryChange, onReset, count, 
       <div className="admin-form-grid">
         <div className="admin-field">
           <label htmlFor={id}>{label}</label>
-          <input id={id} type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} />
+          <ExpandableSearch id={id} type="search" value={query} onChange={(event) => onQueryChange(event.target.value)} />
         </div>
         {children}
       </div>

@@ -1,0 +1,189 @@
+.active-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--color-primary);
+}
+.app-nav-item, .table-pagination-pages button, .glide-tabs button {
+  isolation: isolate;
+  position: relative;
+}
+.app-nav-item.app-nav-item--active, .table-pagination-pages button[aria-current="page"]:has(.active-pill) {
+  background: transparent;
+  border-color: transparent;
+}
+.app-nav-item .active-pill {
+  left: -3px;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  border-left: 3px solid var(--color-primary);
+}
+.glide-tabs {
+  display: flex;
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+}
+.glide-tabs button {
+  font: 600 14px var(--font-body);
+  border-radius: var(--radius-sm);
+  border: 0;
+  padding: 8px 14px;
+  color: var(--color-ink);
+  background: transparent;
+  cursor: pointer;
+  min-height: 44px;
+}
+.glide-tabs button[aria-selected=true] { color: var(--color-primary-ink); }
+.notification-panel { transform-origin: top right; }
+.searchable-select-popover { box-sizing: border-box; }
+.searchable-select-popover .searchable-select-options { min-height: 0; }
+.squash-toggle {
+  vertical-align: middle;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  width: 44px;
+  flex: none;
+}
+.squash-toggle.squash-toggle input[type=checkbox] {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.toggle-track {
+  pointer-events: none;
+  padding: 3px;
+  width: 42px;
+  box-sizing: border-box;
+  background: var(--color-ink-soft);
+  border-radius: 100px;
+  transition: background-color 150ms;
+}
+.toggle-track span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.toggle-track span span { background: var(--color-surface); }
+.squash-toggle input:checked + span { background: var(--color-primary); }
+.squash-toggle input:disabled + span { opacity: .6; }
+.squash-toggle input:focus-visible + span { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.expand-search { display: block; min-width: 0; position: relative; background: var(--color-bg); border-radius: var(--radius-sm); }
+.search-surface {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  background: color-mix(in srgb, var(--color-primary) 4%, var(--color-bg));
+  border-radius: var(--radius-sm);
+  transform-origin: left;
+}
+.search-accent { position: absolute; inset: auto 12px 1px; height: 2px; background: var(--color-primary); transform-origin: left; }
+.expand-search svg { position: absolute; left: 12px; top: calc(50% - 8px); color: var(--color-ink-soft); pointer-events: none; }
+.expand-search:focus-within svg { color: var(--color-primary); }
+.expand-search input[type=search] {
+  position: relative;
+  box-sizing: border-box;
+  height: 2.75rem;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: 1px solid var(--color-border);
+  padding: 0 10px 0 38px;
+  color: var(--color-ink);
+  border-radius: var(--radius-sm);
+  font: 14px var(--font-body);
+}
+.expand-search input:focus { padding-right: 10px; outline: 2px solid var(--color-primary); }
+.searchable-select-popover .expand-search input { height: 38px; }
+.hold-action, .progress-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 34px;
+}
+.hold-action { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.motion-fill, .progress-pulse {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  transform-origin: left;
+  background: currentColor;
+  opacity: .22;
+  z-index: -1;
+}
+.progress-button { min-width: 110px; }
+.progress-button:has(.progress-label) .progress-caption { opacity: 0; }
+.progress-button[aria-busy=true] { opacity: 1; cursor: progress; }
+.progress-label { position: absolute; inset: 0; display: grid; place-items: center; }
+.progress-pulse { animation: progress-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes progress-pulse { from { opacity: .06; } to { opacity: .25; } }
+@media (pointer: coarse) {
+  .progress-button, .hold-action, .searchable-select-popover .expand-search input,
+  .searchable-select-options .searchable-select-option { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-pulse, .load-shape > div { animation: none; }
+  .toggle-track { transition: none; }
+}
+
+.handoff { display: grid; min-width: 0; }
+.handoff > div { grid-area: 1 / 1; min-width: 0; }
+.load-shape {
+  display: grid;
+  width: 100%;
+  gap: 12px;
+  padding: 12px 0;
+  animation: shape-in 140ms 150ms backwards;
+}
+.load-shape > div {
+  display: grid;
+  align-items: center;
+  gap: 14px;
+  grid-template-columns: 2fr 1fr 1fr;
+  padding: 12px;
+}
+.load-shape > div > span {
+  height: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--color-ink-soft) 16%, var(--color-surface));
+}
+.load-shape > div:nth-child(even) > span:first-child { width: 75%; }
+.load-cards { grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); }
+.load-cards > div, .load-compact > div { grid-template-columns: 1fr; }
+.load-cards > div { border-radius: var(--radius-md); background: var(--color-surface); }
+.load-cards > div > span:first-child { height: 76px; }
+.load-compact > div { padding: 5px; gap: 6px; }
+.load-compact > div > span:last-child { display: none; }
+.load-compact > div > span:nth-child(2) { width: 60%; }
+@keyframes shape-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .load-shape > div { animation: load-breathe 1s 220ms 4 alternate; }
+  @keyframes load-breathe { to { opacity: .55; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .load-shape { animation: none; }
+}
+
+.doc-preview-panel .admin-form-actions:has(.hold-action) { flex-wrap: wrap; }
+.doc-preview-panel .hold-action { white-space: normal; max-width: 100%; }
+@media (pointer: coarse) {
+  .doc-preview-panel .admin-form-actions button { min-height: 44px; }
+  .expand-search input[type=search] { font-size: 16px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.admin-page, .course-detail) > :is(.admin-card, .course-overview),
+  .landing-page :is(#courses, #teachers, #testimonials) {
+    animation: shape-in 160ms ease-out;
+  }
+}

@@ -1,120 +1,172 @@
+import { AnimatedTabs } from "../../components/motion/Controls";
+import { AttendanceHistory, ExportReport } from "./ReportTools";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { DataTable } from "../../components/common/DataTable";
-import { useCallback, useEffect, useState } from "react";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { Modal } from "../../components/common/Modal";
 import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { classService } from "../../services/classService";
-import { quizService } from "../../services/quizService";
+import { quizService, type ClassReport } from "../../services/quizService";
 import type { ClassEntity } from "../../types/class.types";
-import type { QuestionStat, Quiz, QuizSubmission } from "../../types/quiz.types";
 import { formatDateTime } from "../../utils/format";
+import "./ClassReport.css";
+
+function percent(count: number, total: number) {
+  return total ? `${(100 * count / total).toFixed(1)}%` : "—";
+}
+
+function scores(rows: ClassReport["submissions"]) {
+  if (!rows.length) return "—";
+  const values = rows.map((row) => row.score);
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  return `${mean.toFixed(2)} (${Math.min(...values)}–${Math.max(...values)})`;
+}
 
 export function QuizResultsByClassPage() {
-  const [classes, setClasses] = useState<ClassEntity[]>([]);
-  const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
-  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
-  const [selectedQuizId, setSelectedQuizId] = useState<number | null>(null);
-  const [submissions, setSubmissions] = useState<QuizSubmission[]>([]);
-  const [statistics, setStatistics] = useState<QuestionStat[]>([]);
-
-  const [isLoadingClasses, setIsLoadingClasses] = useState(true);
-  const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(false);
-  const [isLoadingResults, setIsLoadingResults] = useState(false);
-
+  const [classes, setClasses] = useState<ClassEntity[]>();
+  const [failed, setFailed] = useState(false);
+  const [params, setParams] = useSearchParams();
   useEffect(() => {
-    classService
-      .getMyClasses()
-      .then((list) => {
-        setClasses(list);
-        if (list.length > 0) setSelectedClassId(list[0].id);
-      })
-      .finally(() => setIsLoadingClasses(false));
+    let active = true;
+    classService.getMyClasses().then((list) => {
+      if (active) setClasses(list);
+    }).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
   }, []);
 
-  const loadQuizzes = useCallback(async (classId: number) => {
-    setIsLoadingQuizzes(true);
-    setSelectedQuizId(null);
-    setSubmissions([]);
-    setStatistics([]);
-    try {
-      const list = await quizService.getQuizzesByClass(classId);
-      setQuizzes(list);
-      if (list.length > 0) setSelectedQuizId(list[0].id);
-    } finally {
-      setIsLoadingQuizzes(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selectedClassId !== null) loadQuizzes(selectedClassId);
-  }, [selectedClassId, loadQuizzes]);
-
-  const loadResults = useCallback(async (quizId: number) => {
-    setIsLoadingResults(true);
-    try {
-      const [submissionList, statList] = await Promise.all([
-        quizService.getSubmissions(quizId),
-        quizService.getStatistics(quizId),
-      ]);
-      setSubmissions(submissionList);
-      setStatistics(statList);
-    } finally {
-      setIsLoadingResults(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (selectedQuizId !== null) loadResults(selectedQuizId);
-  }, [selectedQuizId, loadResults]);
-
-  if (isLoadingClasses) {
-    return (
-      <div className="admin-page">
-        <h1>Kết quả Quiz theo lớp</h1>
-        <LoadingIndicator />
-      </div>
-    );
-  }
-
+  if (failed) return <p role="alert">Không tải được danh sách lớp. Vui lòng tải lại trang.</p>;
+  if (!classes) return <LoadingIndicator />;
+  const classId = params.get("classId") ?? String(classes[0]?.id ?? "");
+  const selected = classes.find((item) => String(item.id) === classId);
   return (
     <div className="admin-page">
-      <h1>Kết quả Quiz theo lớp</h1>
-
-      <section className="admin-card">
-        <div className="admin-form-grid">
-          <div className="admin-field">
-            <label htmlFor="results-class">Lớp học</label>
-            <SearchableSelect
-              id="results-class"
-              value={selectedClassId !== null ? String(selectedClassId) : ""}
-              onChange={(v) => setSelectedClassId(v ? Number(v) : null)}
-              options={classes.map((c) => ({ value: String(c.id), label: c.name }))}
-              placeholder={classes.length === 0 ? "-- Bạn chưa được phân công lớp nào --" : "-- Chọn lớp --"}
-            />
-          </div>
-          <div className="admin-field">
-            <label htmlFor="results-quiz">Quiz</label>
-            <SearchableSelect
-              id="results-quiz"
-              value={selectedQuizId !== null ? String(selectedQuizId) : ""}
-              onChange={(v) => setSelectedQuizId(v ? Number(v) : null)}
-              options={quizzes.map((q) => ({
-                value: String(q.id),
-                label: q.courseId ? `${q.title} (Khoá học)` : q.title,
-              }))}
-              placeholder={quizzes.length === 0 ? "-- Lớp chưa có quiz --" : "-- Chọn quiz --"}
-              disabled={isLoadingQuizzes || quizzes.length === 0}
-            />
-          </div>
-        </div>
+      <h1>Kết quả học tập theo lớp</h1>
+      <section className="admin-card admin-field">
+        <label htmlFor="results-class">Lớp học</label>
+        <SearchableSelect id="results-class" value={selected ? classId : ""}
+          onChange={(value) => setParams({ classId: value })}
+          options={classes.map((item) => ({ value: String(item.id), label: item.name }))}
+          placeholder={classes.length ? "Chọn lớp" : "Bạn chưa được phân công lớp nào"} />
       </section>
+      {selected && <Report key={selected.id} classId={selected.id} className={selected.name} />}
+    </div>
+  );
+}
 
+function Report({ classId, className }: { classId: number; className: string }) {
+  const [params, setParams] = useSearchParams();
+  const [report, setReport] = useState<ClassReport>();
+  const [failed, setFailed] = useState(false);
+  const [studentId, setStudentId] = useState("");
+  useEffect(() => {
+    let active = true;
+    quizService.getClassReport(classId).then((value) => {
+      if (active) setReport(value);
+    }).catch(() => {
+      if (active) setFailed(true);
+    });
+    return () => { active = false; };
+  }, [classId]);
+
+  const requested = params.get("quizId");
+  useEffect(() => {
+    if (report && requested) document.getElementById("quiz-results")?.scrollIntoView();
+  }, [report, requested]);
+
+  if (failed) return <p role="alert">Không tải được kết quả lớp. Vui lòng tải lại trang.</p>;
+  if (!report) return <LoadingIndicator />;
+  const { students, quizzes } = report;
+  const names = new Map(students.map((student) => [student.id, student.name]));
+  const grouped = new Map<number, ClassReport["submissions"]>();
+  for (const row of report.submissions) {
+    const list = grouped.get(row.studentUserId) ?? [];
+    list.push(row);
+    grouped.set(row.studentUserId, list);
+  }
+  const attended = students.reduce((sum, row) => sum + row.present + row.late, 0);
+  const marked = attended + students.reduce((sum, row) => sum + row.absent, 0);
+  const selectedQuizId = requested === null ? quizzes[0]?.id ?? null
+    : quizzes.find((quiz) => String(quiz.id) === requested)?.id ?? null;
+  const submissions = report.submissions.filter((row) => row.quizId === selectedQuizId);
+  const statistics = report.questions.filter((row) => row.quizId === selectedQuizId);
+  const personal = grouped.get(Number(studentId)) ?? [];
+  const results = new Map(personal.map((row) => [row.quizId, row]));
+
+  return (
+    <div className="class-report">
+      <section className="admin-card">
+        <div className="report-toolbar">
+          <h2>Tổng kết lớp</h2>
+          <ExportReport report={report} className={className} />
+        </div>
+        <dl className="report-metrics">
+          <div><dt>Học viên</dt><dd>{students.length}</dd></div>
+          <div><dt>Chuyên cần</dt><dd>{percent(attended, marked)}</dd></div>
+          <div><dt>Đã nộp / Được giao</dt><dd>{report.submissions.length} / {students.length * quizzes.length}</dd></div>
+          <div><dt>Điểm TB (min–max)</dt><dd>{scores(report.submissions)}</dd></div>
+        </dl>
+        <p className="admin-hint">Chuyên cần tính cả đi muộn và bỏ qua lượt chưa điểm danh. Điểm tính trên bài đã nộp, thang 100.</p>
+        {students.length > 0 && <p className="admin-hint">Chọn tên học viên để xem điểm và lịch sử điểm danh.</p>}
+        {students.length === 0 ? <p>Lớp chưa có học viên.</p> : (
+          <div className="admin-table-wrap">
+            <DataTable className="admin-table" caption="Tổng kết theo học viên">
+              <thead><tr>
+                <th scope="col">Học viên</th><th scope="col">Chuyên cần</th>
+                <th scope="col">Đã nộp</th><th scope="col">Chưa nộp</th>
+                <th scope="col">Điểm TB (thấp–cao)</th>
+              </tr></thead>
+              <tbody>{students.map((student) => {
+                const rows = grouped.get(student.id) ?? [];
+                const visits = student.present + student.late;
+                return (
+                  <tr key={student.id}>
+                    <td className="admin-table-cell--key">
+                      <button type="button" className="admin-btn admin-btn--neutral"
+                        aria-haspopup="dialog"
+                        onClick={() => setStudentId(String(student.id))}>{student.name}</button>
+                    </td>
+                    <td>{percent(visits, visits + student.absent)}</td>
+                    <td>{rows.length}</td><td>{quizzes.length - rows.length}</td>
+                    <td>{scores(rows)}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </DataTable>
+          </div>
+        )}
+        {studentId && (
+          <Modal title={`Kết quả của ${names.get(Number(studentId))}`} onClose={() => setStudentId("")}>
+            <div className="report-personal">
+              {quizzes.length === 0 && <p>Lớp chưa có quiz.</p>}
+              {quizzes.map((quiz) => (
+                <p key={quiz.id}><span>{quiz.title}</span>
+                  <strong>{results.has(quiz.id) ? `${results.get(quiz.id)?.score}/100` : "Chưa nộp"}</strong>
+                </p>
+              ))}
+            </div>
+            <AttendanceHistory report={report} studentId={Number(studentId)} />
+          </Modal>
+        )}
+      </section>
+      <section className="admin-card"><AttendanceHistory report={report} /></section>
+      <section id="quiz-results" className="admin-card admin-field">
+        <label htmlFor="results-quiz">Kết quả từng quiz</label>
+        <SearchableSelect id="results-quiz" value={String(selectedQuizId ?? "")}
+          onChange={(quizId) => setParams({ classId: String(classId), quizId })}
+          options={quizzes.map((quiz) => ({
+            value: String(quiz.id), label: quiz.shared ? `${quiz.title} (Khoá học)` : quiz.title,
+          }))}
+          placeholder={quizzes.length ? "Chọn quiz" : "Lớp chưa có quiz"} disabled={!quizzes.length} />
+      </section>
       {selectedQuizId !== null && (
-        <>
+        <AnimatedTabs label="Chi tiết kết quả quiz" tabs={[
+          { title: "Bài nộp (" + submissions.length + ")", content: (
           <section className="admin-card">
             <h2>Bài nộp ({submissions.length})</h2>
-            {isLoadingResults ? (
-              <LoadingIndicator />
-            ) : submissions.length === 0 ? (
+            {submissions.length === 0 ? (
               <p className="admin-hint">Chưa có học viên nào nộp bài.</p>
             ) : (
               <div className="admin-table-wrap">
@@ -130,7 +182,7 @@ export function QuizResultsByClassPage() {
                   <tbody>
                     {submissions.map((s) => (
                       <tr key={s.id}>
-                        <td className="admin-table-cell--key">{s.studentName}</td>
+                        <td className="admin-table-cell--key">{names.get(s.studentUserId)}</td>
                         <td className="num">{s.score}</td>
                         <td className="num">
                           {s.totalCorrect}/{s.totalQuestions}
@@ -143,12 +195,11 @@ export function QuizResultsByClassPage() {
               </div>
             )}
           </section>
-
+          ) },
+          { title: "Thống kê câu hỏi", content: (
           <section className="admin-card">
             <h2>Thống kê theo câu hỏi</h2>
-            {isLoadingResults ? (
-              <LoadingIndicator />
-            ) : statistics.length === 0 ? (
+            {statistics.length === 0 ? (
               <p className="admin-hint">Chưa có dữ liệu thống kê.</p>
             ) : (
               <div className="admin-table-wrap">
@@ -167,7 +218,7 @@ export function QuizResultsByClassPage() {
                         <td className="admin-table-cell--key admin-table-cell--wrap">{stat.questionText}</td>
                         <td className="num">{stat.totalSubmissions}</td>
                         <td className="num">{stat.totalCorrect}</td>
-                        <td className="num">{stat.correctPercentage.toFixed(1)}%</td>
+                        <td className="num">{percent(stat.totalCorrect, stat.totalSubmissions)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -175,7 +226,8 @@ export function QuizResultsByClassPage() {
               </div>
             )}
           </section>
-        </>
+          ) },
+        ]} />
       )}
     </div>
   );

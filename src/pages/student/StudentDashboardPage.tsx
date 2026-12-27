@@ -3,14 +3,14 @@ import { mapConcurrent } from "../../utils/mapConcurrent";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { isAxiosError } from "axios";
-import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Line, LineChart, XAxis, YAxis, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { classService } from "../../services/classService";
 import { scheduleService } from "../../services/scheduleService";
 import { quizService } from "../../services/quizService";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import type { ClassEntity, Schedule, ScheduleStatus } from "../../types/class.types";
 import type { Quiz } from "../../types/quiz.types";
-import { compareSchedules, formatDate, formatTime } from "../../utils/format";
+import { compareSchedules, formatDate, formatTime, formatDateTime, toIsoDate } from "../../utils/format";
 
 const SCHEDULE_STATUS_LABEL: Record<ScheduleStatus, string> = {
   PENDING_APPROVAL: "Chờ duyệt",
@@ -65,7 +65,7 @@ async function loadDashboardData(): Promise<DashboardData> {
     }))
     .filter((p) => p.notDoneCount > 0);
 
-  return { classes, upcomingSchedules, quizByClass, quizzes: quizzesPerClass.flat() };
+  return { classes, upcomingSchedules, quizByClass, quizzes: [...new Map(quizzesPerClass.flat().map((quiz) => [quiz.id, quiz])).values()] };
 }
 
 function StatTile({
@@ -117,7 +117,7 @@ export function StudentDashboardPage() {
         <div className="admin-page-header">
           <h1>Dashboard</h1>
         </div>
-        <LoadingIndicator />
+        <LoadingIndicator shape="cards" />
       </div>
     );
   }
@@ -276,6 +276,7 @@ export function StudentDashboardPage() {
         </section>
       </div>
 
+      <ScoreTrend quizzes={doneQuizzes} />
       <div className="dashboard-split">
         <section className="admin-card">
           <h2>Tiến độ Quiz</h2>
@@ -325,4 +326,48 @@ export function StudentDashboardPage() {
       </div>
     </div>
   );
+}
+
+function ScoreTrend({ quizzes }: { quizzes: Quiz[] }) {
+  const points = quizzes.flatMap((quiz) => {
+    if (!quiz.submittedAt || quiz.score == null) return [];
+    const time = formatDateTime(quiz.submittedAt);
+    return [{ id: quiz.id, title: quiz.title, time, score: quiz.score,
+      key: toIsoDate(time.slice(0, 10)) + time.slice(10) }];
+  }).sort((a, b) => a.key.localeCompare(b.key) || a.id - b.id);
+  const last = points.at(-1);
+  const previous = points.at(-2);
+  const delta = last && previous ? Number((last.score - previous.score).toFixed(2)) : 0;
+  return <section className="admin-card">
+    <h2>Điểm quiz theo thời gian</h2>
+    {!last ? <p className="admin-hint">Điểm sẽ xuất hiện sau khi bạn nộp bài đầu tiên.</p> : <>
+      <p>Gần nhất · <strong>{last.score}/100</strong> · {last.title}</p>
+      {previous && <>
+        <p className="admin-hint">{delta === 0 ? "Bằng điểm bài trước" :
+          `${delta > 0 ? "Tăng" : "Giảm"} ${Math.abs(delta)} điểm so với bài trước`}</p>
+        <ResponsiveContainer width="100%" height={240}>
+          <LineChart data={points} margin={{ top: 14, right: 18, left: 0, bottom: 6 }}>
+            <CartesianGrid stroke="currentColor" strokeOpacity={0.12} vertical={false} />
+            <XAxis dataKey="time" tickFormatter={(time: string) => time.slice(0, 5)}
+              stroke="currentColor" minTickGap={24} fontSize={12} />
+            <YAxis domain={[0, 100]} stroke="currentColor" width={38} fontSize={12} />
+            <Tooltip contentStyle={{ color: "#20203a" }} labelFormatter={(label, items) =>
+              `${label} · ${items[0]?.payload?.title ?? ""}`} />
+            <Line name="Điểm" dataKey="score" stroke="var(--color-primary)" strokeWidth={3}
+              dot={{ r: 4 }} isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer>
+      </>}
+      <details>
+        <summary style={{ cursor: "pointer", paddingBlock: 10 }}>Xem điểm từng bài ({points.length})</summary>
+        <DataTable className="admin-table" caption="Điểm theo thời gian nộp bài">
+          <thead><tr><th scope="col">Quiz</th><th scope="col">Nộp lúc</th><th scope="col">Điểm</th></tr></thead>
+          <tbody>{points.map((item) => <tr key={item.id}>
+            <td><Link to={`/student/quizzes/${item.id}/result`}>{item.title}</Link></td>
+            <td>{item.time}</td><td>{item.score}</td>
+          </tr>)}</tbody>
+        </DataTable>
+      </details>
+    </>}
+  </section>;
 }

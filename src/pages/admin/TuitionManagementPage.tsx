@@ -201,6 +201,7 @@ export function TuitionManagementPage() {
     const ok = await confirm({
       message: "Xoá bản ghi học phí này? Hành động này không thể hoàn tác.",
       confirmText: "Xoá",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;

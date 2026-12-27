@@ -11,6 +11,7 @@ const titles: Record<string, string> = {
   "/admin/classes": "Quản lý lớp học", "/admin/classes/:id": "Lịch lớp học",
   "/admin/schedules": "Lịch dạy", "/admin/tuition": "Thu học phí", "/admin/reports": "Báo cáo thu học phí",
   "/admin/testimonials": "Lời chia sẻ trang chủ",
+  "/admin/sessions/:id": "Chi tiết buổi học", "/admin/quizzes/results": "Tổng kết lớp",
   "/admin/certificates": "Chứng chỉ", "/admin/quizzes/new": "Soạn quiz",
   "/tutor/classes": "Lớp đang dạy", "/tutor/classes/:id": "Lịch lớp đang dạy",
   "/tutor/sessions/:id": "Chi tiết buổi học",

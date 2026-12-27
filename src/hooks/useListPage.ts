@@ -15,7 +15,7 @@ export function useListPage<T>(path: string, filters: Record<string, string>, re
   const [selection, setSelection] = useState({ query, page: 0, size: 10 });
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState<{
-    request: string; version: number; revision: unknown; data?: ListPage<T>;
+    request: string; role?: string; version: number; revision: unknown; data?: ListPage<T>;
   }>();
   const page = selection.query === query ? selection.page : 0;
   const { size } = selection;
@@ -23,6 +23,7 @@ export function useListPage<T>(path: string, filters: Record<string, string>, re
   params.set("page", String(page));
   params.set("size", String(size));
   const request = path + "?" + params.toString();
+  const role = filters.role;
   const settled = result?.request === request && result.version === version && result.revision === revision;
 
   useEffect(() => {
@@ -35,20 +36,27 @@ export function useListPage<T>(path: string, filters: Record<string, string>, re
           setSelection({ query, page: lastPage, size });
         } else {
           setSelection((current) => current.query === query ? current : { query, page, size });
-          setResult({ request, revision, version, data: data.result });
+          setResult({ request, role, revision, version, data: data.result });
         }
       }).catch(() => {
-        if (!controller.signal.aborted) setResult({ request, revision, version });
+        if (!controller.signal.aborted) setResult({ request, role, revision, version });
       });
     }, 180);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, revision, version, query, page, size]);
+  }, [request, role, revision, version, query, page, size]);
+
+  const canRetain = !!result?.data?.items.length && result.version === version
+    && result.revision === revision && result.request.startsWith(path + "?")
+    && result.role === role;
 
   return {
-    items: settled ? result.data?.items ?? [] : [],
+    // Keep only the previous page of this list while fetching filters or pagination.
+    // Mutations and scope changes must invalidate rows immediately.
+    refreshing: !settled && canRetain,
+    items: settled || canRetain ? result?.data?.items ?? [] : [],
     total: result?.data?.totalElements ?? 0,
     totalPages: result?.data?.totalPages ?? 0,
     loading: !settled,

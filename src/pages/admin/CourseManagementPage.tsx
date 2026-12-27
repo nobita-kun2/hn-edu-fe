@@ -1,3 +1,5 @@
+import { SkeletonHandoff } from "../../components/motion/SkeletonHandoff";
+import { AnimatedToggle } from "../../components/motion/Controls";
 import { TablePagination } from "../../components/common/TablePagination";
 import { useListPage } from "../../hooks/useListPage";
 import { AdminListFilters } from "./AdminListFilters";
@@ -150,6 +152,7 @@ export function CourseManagementPage() {
     const ok = await confirm({
       message: "Xoá khoá học này? Hành động không thể hoàn tác.",
       confirmText: "Xoá",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;
@@ -265,7 +268,7 @@ export function CourseManagementPage() {
 
               <div className="admin-field admin-course-visibility">
                 <label className="admin-checkbox-label" htmlFor="course-visible">
-                  <input
+                  <AnimatedToggle
                     id="course-visible"
                     type="checkbox"
                     checked={form.visibleOnHomepage}
@@ -347,76 +350,76 @@ export function CourseManagementPage() {
               onChange={(homepage) => setFilters({ ...filters, homepage })} />
           </div>
         </AdminListFilters>
-        {coursePage.loading ? (
-          <p className="admin-hint">Đang tải danh sách…</p>
-        ) : coursePage.error ? (
-          <button type="button" className="admin-btn admin-btn--neutral" onClick={coursePage.refresh}>Tải lại danh sách</button>
-        ) : coursePage.total === 0 ? (
-          <p className="admin-hint">Không có kết quả phù hợp.</p>
-        ) : (
-          <div className="admin-table-wrap">
-            <DataTable className="admin-table admin-course-table" caption={<>Danh sách khoá học ({coursePage.total})</>}>
-              <thead>
-                <tr>
-                  <th scope="col">Tên khoá học</th>
-                  <th scope="col">Chương trình</th>
-                  <th scope="col">Mô tả</th>
-                  <th scope="col">Lớp đang hoạt động</th>
-                  <th scope="col">Trang chủ</th>
-                  <th scope="col">Ngày tạo</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {coursePage.items.map((course) => (
-                  <tr key={course.id}>
-                    <td className="admin-table-cell--key">{course.name}</td>
-                    <td className="admin-table-cell--key">{programById.get(course.programId)?.name ?? "—"}</td>
-                    <td className="admin-course-description">{course.description || "—"}</td>
-                    <td className="num">{course.activeClassCount}</td>
-                    <td>
-                      <span
-                        className={`status-badge ${course.visibleOnHomepage ? "status-badge--success" : "status-badge--danger"}`}
-                      >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                        </svg>
-                        {course.visibleOnHomepage ? "Hiển thị" : "Đã ẩn"}
-                      </span>
-                    </td>
-                    <td>{formatDateTime(course.createdAt)}</td>
-                    <td>
-                      <div className="admin-actions">
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--neutral"
-                          onClick={() => setDocsCourseId(course.id)}
-                        >
-                          Học liệu
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--neutral"
-                          onClick={() => openEditForm(course)}
-                        >
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--danger"
-                          disabled={pendingActionId === course.id}
-                          onClick={() => handleDelete(course.id)}
-                        >
-                          Xoá
-                        </button>
-                      </div>
-                    </td>
+        <SkeletonHandoff loading={coursePage.loading} refreshing={coursePage.refreshing}>
+          {coursePage.error ? (
+            <button type="button" className="admin-btn admin-btn--neutral" onClick={coursePage.refresh}>Tải lại danh sách</button>
+          ) : coursePage.total === 0 ? (
+            <p className="admin-hint">Không có kết quả phù hợp.</p>
+          ) : (
+            <div className="admin-table-wrap">
+              <DataTable className="admin-table admin-course-table" caption={<>Danh sách khoá học ({coursePage.total})</>}>
+                <thead>
+                  <tr>
+                    <th scope="col">Tên khoá học</th>
+                    <th scope="col">Chương trình</th>
+                    <th scope="col">Mô tả</th>
+                    <th scope="col">Lớp đang hoạt động</th>
+                    <th scope="col">Trang chủ</th>
+                    <th scope="col">Ngày tạo</th>
+                    <th scope="col">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {coursePage.items.map((course) => (
+                    <tr key={course.id}>
+                      <td className="admin-table-cell--key">{course.name}</td>
+                      <td className="admin-table-cell--key">{programById.get(course.programId)?.name ?? "—"}</td>
+                      <td className="admin-course-description">{course.description || "—"}</td>
+                      <td className="num">{course.activeClassCount}</td>
+                      <td>
+                        <span
+                          className={`status-badge ${course.visibleOnHomepage ? "status-badge--success" : "status-badge--danger"}`}
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                          </svg>
+                          {course.visibleOnHomepage ? "Hiển thị" : "Đã ẩn"}
+                        </span>
+                      </td>
+                      <td>{formatDateTime(course.createdAt)}</td>
+                      <td>
+                        <div className="admin-actions">
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--neutral"
+                            onClick={() => setDocsCourseId(course.id)}
+                          >
+                            Học liệu
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--neutral"
+                            onClick={() => openEditForm(course)}
+                          >
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--danger"
+                            disabled={pendingActionId === course.id}
+                            onClick={() => handleDelete(course.id)}
+                          >
+                            Xoá
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+            </div>
+          )}
+        </SkeletonHandoff>
         <TablePagination label="Phân trang khoá học" {...coursePage} />
       </section>
 

@@ -1,3 +1,4 @@
+import { ClassStatusBadge } from "../../components/common/ClassStatusBadge";
 import { DataTable } from "../../components/common/DataTable";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -91,14 +92,7 @@ export function StudentClassesPage() {
                       <td className="admin-table-cell--key">{cls.teacherName ?? "—"}</td>
                       <td className="num">{formatCurrency(cls.tuitionFee)}</td>
                       <td>
-                        <span
-                          className={`status-badge ${cls.status === "ACTIVE" ? "status-badge--success" : "status-badge--danger"}`}
-                        >
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                          </svg>
-                          {cls.status === "ACTIVE" ? "Đang mở" : "Đã đóng"}
-                        </span>
+                        <ClassStatusBadge {...cls} />
                       </td>
                       <td>
                         {cls.status === "ACTIVE" && (

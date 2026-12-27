@@ -260,6 +260,12 @@ export function AppRoutes() {
               </ProtectedRoute>
             }
           />
+          <Route path="/admin/sessions/:scheduleId" element={
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}><TutorSessionDetailPage /></ProtectedRoute>
+          } />
+          <Route path="/admin/quizzes/results" element={
+            <ProtectedRoute allowedRoles={[ROLES.ADMIN]}><QuizResultsByClassPage /></ProtectedRoute>
+          } />
           <Route path="/tutor/sessions/:scheduleId" element={
             <ProtectedRoute allowedRoles={[ROLES.TEACHER]}><TutorSessionDetailPage /></ProtectedRoute>
           } />

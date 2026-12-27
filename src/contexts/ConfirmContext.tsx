@@ -1,3 +1,4 @@
+import { HoldToConfirm } from "../components/motion/HoldToConfirm";
 import { createContext, useCallback, useRef, useState, type ReactNode } from "react";
 import { Modal } from "../components/common/Modal";
 
@@ -7,6 +8,7 @@ interface ConfirmOptions {
   confirmText?: string;
   cancelText?: string;
   danger?: boolean;
+  requireHold?: boolean;
 }
 
 interface ConfirmContextValue {
@@ -39,13 +41,15 @@ export function ConfirmProvider({ children }: { children: ReactNode; }) {
         <Modal title={options.title ?? "Xác nhận"} onClose={() => respond(false)}>
           <p style={{ margin: "0 0 16px" }}>{options.message}</p>
           <div className="admin-form-actions">
-            <button
+            {options.requireHold ? (
+              <HoldToConfirm label={options.confirmText ?? "Xác nhận"} onConfirm={() => respond(true)} />
+            ) : <button
               type="button"
               className={`admin-btn ${options.danger ? "admin-btn--danger" : "admin-btn--primary"}`}
               onClick={() => respond(true)}
             >
               {options.confirmText ?? "Xác nhận"}
-            </button>
+            </button>}
             <button autoFocus ref={button => { button?.setAttribute("autofocus", ""); }} type="button" className="admin-btn admin-btn--neutral" onClick={() => respond(false)}>
               {options.cancelText ?? "Huỷ"}
             </button>

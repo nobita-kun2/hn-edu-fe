@@ -90,6 +90,9 @@ export function QuizResultPage() {
             </p>
             <p>Bạn chọn: {a.selectedChoiceText ?? "(bỏ trống)"}</p>
             {!a.isCorrect && <p>Đáp án đúng: {a.correctChoiceText}</p>}
+            {a.explanation && <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              <strong>Giải thích: </strong>{a.explanation}
+            </p>}
           </section>
         ))}
       </div>

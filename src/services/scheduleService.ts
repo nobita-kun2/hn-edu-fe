@@ -22,12 +22,19 @@ export interface RescheduleRequest {
   classId: number;
   className: string;
   teacherName: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  requestedAt: string;
+  reviewedAt?: string;
+  rejectionReason?: string;
   oldSlot: SchedulePayload;
   newSlot: SchedulePayload;
   reason: string;
 }
 
 export const scheduleService = {
+  history: (classId?: number) =>
+    api.get<ApiResponse<RescheduleRequest[]>>("/schedules/get-reschedule-history", { params: { classId } })
+      .then((res) => res.data.result),
   requestReschedule: (scheduleId: number, payload: SchedulePayload & { reason: string }) =>
     api.post("/schedules/create-reschedule-request", toRequestPayload(payload), { params: { scheduleId } }),
   getMyRescheduleRequests: (classId: number) =>

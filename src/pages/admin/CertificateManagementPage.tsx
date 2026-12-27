@@ -161,6 +161,7 @@ export function CertificateManagementPage() {
     const ok = await confirm({
       message: "Thu hồi chứng chỉ này? Có thể cấp lại sau.",
       confirmText: "Thu hồi",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;

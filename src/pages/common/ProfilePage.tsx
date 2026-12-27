@@ -1,3 +1,5 @@
+import { useUploadProgress } from "../../hooks/useUploadProgress";
+import { ProgressButton } from "../../components/motion/ProgressButton";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { isAxiosError } from "axios";
@@ -45,6 +47,7 @@ export function ProfilePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const upload = useUploadProgress();
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -102,12 +105,18 @@ export function ProfilePage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (isUploadingAvatar) return;
+    upload.reset();
     setIsUploadingAvatar(true);
     try {
-      const updated = await profileService.uploadAvatar(file);
+      const updated = await profileService.uploadAvatar(file, upload.onProgress);
       setProfile(updated);
       updateUser({ avatarUrl: updated.avatarUrl });
       showToast("Đã cập nhật ảnh đại diện.");
+      upload.setOutcome("success");
+    } catch {
+      // The API interceptor also surfaces server-provided validation details.
+      upload.setOutcome("error");
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -182,14 +191,14 @@ export function ProfilePage() {
           <div className="profile-summary-identity">
             <div className="profile-summary-avatar">
               <UserAvatar avatarUrl={profile.avatarUrl} fullName={profile.fullName} size={64} />
-              <button
+              <ProgressButton busy={isUploadingAvatar} percent={upload.percent} outcome={upload.outcome}
                 type="button"
                 className="admin-btn admin-btn--neutral"
                 disabled={isUploadingAvatar}
                 onClick={() => avatarInputRef.current?.click()}
               >
-                {isUploadingAvatar ? "Đang tải lên..." : "Đổi ảnh đại diện"}
-              </button>
+                Đổi ảnh đại diện
+              </ProgressButton>
               <input
                 ref={avatarInputRef}
                 type="file"

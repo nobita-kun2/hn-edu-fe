@@ -1,6 +1,7 @@
 import { isAxiosError } from "axios";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { UserAvatar } from "../../components/common/UserAvatar";
 import { useTheme } from "../../hooks/useTheme";
 import { publicCourseService } from "../../services/publicCourseService";
@@ -155,7 +156,7 @@ function CourseDetail({ courseId }: { courseId: number }) {
               </section>
             </div>
           </>
-        ) : <p role="status">Đang tải khóa học…</p>}
+        ) : <Skeleton label="Đang tải khóa học…" shape="cards" />}
       </main>
     </div>
   );

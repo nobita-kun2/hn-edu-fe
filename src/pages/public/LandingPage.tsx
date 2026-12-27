@@ -1,3 +1,4 @@
+import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { Modal } from "../../components/common/Modal";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -271,13 +272,16 @@ export function LandingPage() {
   const { hash } = useLocation();
 
   const [programs, setPrograms] = useState<Program[]>([]);
-  const [courses, setCourses] = useState<PublicCourseResponse[]>([]);
-  const [teachers, setTeachers] = useState<PublicTeacherResponse[]>([]);
-  const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [coursesResult, setCourses] = useState<PublicCourseResponse[]>();
+  const courses = coursesResult ?? [];
+  const [teachersResult, setTeachers] = useState<PublicTeacherResponse[]>();
+  const teachers = teachersResult ?? [];
+  const [testimonialsResult, setTestimonials] = useState<Testimonial[]>();
+  const testimonials = testimonialsResult ?? [];
 
   useEffect(() => {
     const controller = new AbortController();
-    void testimonialService.published(controller.signal).then(setTestimonials).catch(() => undefined);
+    void testimonialService.published(controller.signal).then(setTestimonials).catch(() => { if (!controller.signal.aborted) setTestimonials([]); });
     return () => controller.abort();
   }, []);
   const [stats, setStats] = useState<PublicStats | null>(null);
@@ -452,6 +456,7 @@ export function LandingPage() {
           </section>
         )}
 
+        {!coursesResult && <div className="wrap"><Skeleton shape="cards" /></div>}
         {courses.length > 0 && (
           <section id="courses">
             <div className="wrap">
@@ -493,6 +498,7 @@ export function LandingPage() {
           </section>
         )}
 
+        {!teachersResult && <div className="wrap"><Skeleton shape="cards" /></div>}
         {teachers.length > 0 && (
           <section
             id="teachers"
@@ -508,6 +514,7 @@ export function LandingPage() {
           </section>
         )}
 
+        {!testimonialsResult && <div className="wrap"><Skeleton shape="cards" /></div>}
         <Testimonials items={testimonials} />
 
         <section id="enroll">

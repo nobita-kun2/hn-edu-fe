@@ -1,7 +1,7 @@
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { classService } from "../../services/classService";
 import { scheduleService } from "../../services/scheduleService";
@@ -82,7 +82,8 @@ export function AdminClassSchedulePage() {
 
   function openCreateForm() {
     setEditingId(null);
-    setForm(emptyForm);
+    setForm(cls?.status === "UPCOMING" && cls.openingDate
+      ? { ...emptyForm, sessionDate: toIsoDate(formatDate(cls.openingDate)) } : emptyForm);
     formFieldErrors.clearAll();
     setIsFormOpen(true);
   }
@@ -196,12 +197,13 @@ export function AdminClassSchedulePage() {
         <div>
           <BackButton />
           <h1>{cls.name}</h1>
+          <Link to={`/admin/quizzes/results?classId=${classId}`} className="admin-btn admin-btn--neutral">Tổng kết lớp</Link>
           <p className="admin-hint">
             Giáo viên: {cls.teacherName ?? "—"} · Học phí: {formatCurrency(cls.tuitionFee)} · Sĩ số:{" "}
             {cls.currentStudents}/{cls.maxStudents}
           </p>
         </div>
-        {cls.status === "ACTIVE" && (
+        {cls.status !== "CLOSED" && (
           <button type="button" className="admin-btn admin-btn--primary" onClick={openCreateForm}>
             + Thêm lịch dạy
           </button>
@@ -317,6 +319,9 @@ export function AdminClassSchedulePage() {
                     </td>
                     <td>
                       <div className="admin-actions">
+                        {(s.status === "SCHEDULED" || s.status === "COMPLETED") && (
+                          <Link className="admin-btn admin-btn--primary" to={`/admin/sessions/${s.id}`}>Chi tiết buổi học</Link>
+                        )}
                         <button
                           type="button"
                           className="admin-btn admin-btn--neutral"

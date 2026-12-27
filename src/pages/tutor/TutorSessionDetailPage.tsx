@@ -1,5 +1,7 @@
+import { ExpandableSearch } from "../../components/motion/Controls";
+import { useAuth } from "../../hooks/useAuth";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { BackButton } from "../../components/common/BackButton";
 import { DataTable } from "../../components/common/DataTable";
 import { DocumentList } from "../../components/common/DocumentList";
@@ -38,6 +40,7 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
   const confirm = useConfirm();
   const [detail, setDetail] = useState<SessionDetail>();
   const [error, setError] = useState(false);
+  const area = useAuth().user?.role === "ADMIN" ? "admin" : "tutor";
   const [editor, setEditor] = useState<{ quiz?: Quiz }>();
   const [busyQuiz, setBusyQuiz] = useState<number>();
 
@@ -69,7 +72,7 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
   }
 
   async function deleteQuiz(id: number) {
-    if (!await confirm({ message: "Xóa quiz của buổi học này?", confirmText: "Xóa", danger: true })) return;
+    if (!await confirm({ message: "Xóa quiz của buổi học này?", confirmText: "Xóa", requireHold: true, danger: true })) return;
     setBusyQuiz(id);
     try {
       await quizService.deleteQuiz(id);
@@ -91,7 +94,7 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
   return (
     <div className="admin-page session-workspace">
       <div>
-        <BackButton to={`/tutor/classes/${schedule.classId}`} label="Quay về lịch dạy" />
+        <BackButton to={`/${area}/classes/${schedule.classId}`} label="Quay về lịch dạy" />
         <h1>Chi tiết buổi học</h1>
       </div>
       <dl className="admin-card session-overview">
@@ -126,12 +129,18 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
                     <div><strong>{quiz.title}</strong><p className="admin-hint">
                       {SKILL_LABELS[quiz.skillType]}{quiz.timeLimitMinutes ? ` · ${quiz.timeLimitMinutes} phút` : ""}
                     </p></div>
-                    {detail.editable && <div className="admin-actions">
-                      <button type="button" className="admin-btn admin-btn--neutral" disabled={busyQuiz !== undefined}
-                        onClick={() => void editQuiz(quiz.id)} aria-label={`Sửa quiz ${quiz.title}`}>Sửa</button>
-                      <button type="button" className="admin-btn admin-btn--danger" disabled={busyQuiz !== undefined}
-                        onClick={() => void deleteQuiz(quiz.id)} aria-label={`Xóa quiz ${quiz.title}`}>Xóa</button>
-                    </div>}
+                    <div className="admin-actions">
+                      <Link className="admin-btn admin-btn--neutral"
+                        to={`/${area}/quizzes/results?classId=${schedule.classId}&quizId=${quiz.id}`}>
+                        Xem kết quả
+                      </Link>
+                      {detail.editable && <>
+                        <button type="button" className="admin-btn admin-btn--neutral" disabled={busyQuiz !== undefined}
+                          onClick={() => void editQuiz(quiz.id)} aria-label={`Sửa quiz ${quiz.title}`}>Sửa</button>
+                        <button type="button" className="admin-btn admin-btn--danger" disabled={busyQuiz !== undefined}
+                          onClick={() => void deleteQuiz(quiz.id)} aria-label={`Xóa quiz ${quiz.title}`}>Xóa</button>
+                      </>}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -202,7 +211,7 @@ function AttendancePanel({ detail }: { detail: SessionDetail }) {
       {detail.students.length > 0 && (
         <div className="admin-field">
           <label htmlFor="session-student-search">Tìm học viên</label>
-          <input id="session-student-search" type="search" value={query}
+          <ExpandableSearch id="session-student-search" type="search" value={query}
             onChange={event => { setQuery(event.target.value); setPage(0); }} />
         </div>
       )}

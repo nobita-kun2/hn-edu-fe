@@ -9,6 +9,7 @@ export interface QuizChoice {
 export interface QuizQuestion {
   id: number;
   questionText: string;
+  explanation?: string | null;
   orderIndex: number;
   choices: QuizChoice[];
 }
@@ -26,6 +27,7 @@ export interface Quiz {
   questions: QuizQuestion[];
   /** Only populated when the caller is a STUDENT viewing GET /quizzes/get-list-class-quiz?classId={classId}; null otherwise. */
   submitted?: boolean;
+  submittedAt?: string;
   score?: number;
 }
 
@@ -36,6 +38,7 @@ export interface QuizChoicePayload {
 
 export interface QuizQuestionPayload {
   questionText: string;
+  explanation?: string | null;
   choices: QuizChoicePayload[];
 }
 
@@ -55,6 +58,7 @@ export interface QuizAnswerPayload {
 export interface QuizAnswerResult {
   questionId: number;
   questionText: string;
+  explanation?: string | null;
   selectedChoiceId?: number;
   selectedChoiceText?: string;
   correctChoiceId: number;
@@ -77,6 +81,7 @@ export interface QuizSubmission {
 export interface QuestionStat {
   questionId: number;
   questionText: string;
+  explanation?: string | null;
   totalSubmissions: number;
   totalCorrect: number;
   correctPercentage: number;

@@ -1,3 +1,5 @@
+import { SkeletonHandoff } from "../../components/motion/SkeletonHandoff";
+import { RescheduleHistory } from "../../components/common/RescheduleHistory";
 import { TablePagination } from "../../components/common/TablePagination";
 import { useListPage } from "../../hooks/useListPage";
 import { SearchableSelect } from "../../components/common/SearchableSelect";
@@ -277,7 +279,7 @@ export function ScheduleManagementPage() {
       )}
 
       <section className="admin-card" aria-labelledby="reschedule-requests-heading">
-        <h2 id="reschedule-requests-heading">Đề xuất đổi lịch ({rescheduleRequests.length})</h2>
+        <div className="admin-page-header"><h2 id="reschedule-requests-heading">Đề xuất đổi lịch ({rescheduleRequests.length})</h2><RescheduleHistory /></div>
         {rescheduleRequests.length === 0 ? <p className="admin-hint">Chưa có đề xuất đổi lịch chờ duyệt.</p> : (
           <DataTable className="admin-table" caption="Đề xuất đổi lịch đang chờ duyệt">
             <thead><tr>
@@ -350,86 +352,89 @@ export function ScheduleManagementPage() {
             <p className="admin-hint" role="status">{schedulePage.total} buổi học</p>
           </div>
         </div>
-        {schedulePage.loading ? (
-          <p className="admin-hint">Đang tải danh sách…</p>
-        ) : schedulePage.error ? (
-          <button type="button" className="admin-btn admin-btn--neutral" onClick={schedulePage.refresh}>Tải lại danh sách</button>
-        ) : schedulePage.total === 0 ? (
-          <p className="admin-hint">Không có buổi học phù hợp.</p>
-        ) : (
-          <div className="admin-table-wrap">
-            <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption="Danh sách lịch dạy">
-              <colgroup>
-                <col style={{ width: "24%" }} />
-                <col style={{ width: "16%" }} />
-                <col style={{ width: "12%" }} />
-                <col style={{ width: "13%" }} />
-                <col style={{ width: "13%" }} />
-                <col style={{ width: "22%" }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">Lớp</th>
-                  <th scope="col">Giáo viên</th>
-                  <th scope="col" aria-sort="descending">Ngày học</th>
-                  <th scope="col">Giờ học</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {schedulePage.items.map((s) => (
-                  <tr key={s.id} onClick={() => navigate(`/admin/classes/${s.classId}`)}>
-                    <td className="admin-table-cell--key">{s.className ?? `Lớp #${s.classId}`}</td>
-                    <td className="admin-table-cell--key admin-table-cell--wrap">{s.teacherName || "—"}</td>
-                    <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
-                    <td className="num">
-                      {formatTime(s.startTime)} - {formatTime(s.endTime)}
-                    </td>
-                    <td>
-                      <span className={`status-badge ${STATUS_BADGE_CLASS[s.status]}`}>
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                        </svg>
-                        {STATUS_LABEL[s.status]}
-                      </span>
-                    </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                      {s.status === "SCHEDULED" && (
-                        <div className="admin-actions">
-                          <button
-                            type="button"
-                            className="admin-btn admin-btn--neutral"
-                            disabled={pendingActionId === s.id}
-                            onClick={() => openEditForm(s)}
-                          >
-                            Dời lịch
-                          </button>
-                          <button
-                            type="button"
-                            className="admin-btn admin-btn--success"
-                            disabled={pendingActionId === s.id}
-                            onClick={() => handleComplete(s.id)}
-                          >
-                            Hoàn thành
-                          </button>
-                          <button
-                            type="button"
-                            className="admin-btn admin-btn--danger"
-                            disabled={pendingActionId === s.id}
-                            onClick={() => handleCancel(s.id)}
-                          >
-                            Huỷ
-                          </button>
-                        </div>
-                      )}
-                    </td>
+        <SkeletonHandoff loading={schedulePage.loading} refreshing={schedulePage.refreshing}>
+          {schedulePage.error ? (
+            <button type="button" className="admin-btn admin-btn--neutral" onClick={schedulePage.refresh}>Tải lại danh sách</button>
+          ) : schedulePage.total === 0 ? (
+            <p className="admin-hint">Không có buổi học phù hợp.</p>
+          ) : (
+            <div className="admin-table-wrap">
+              <DataTable className="admin-table admin-table--clickable admin-table--aligned" caption="Danh sách lịch dạy">
+                <colgroup>
+                  <col style={{ width: "24%" }} />
+                  <col style={{ width: "16%" }} />
+                  <col style={{ width: "12%" }} />
+                  <col style={{ width: "13%" }} />
+                  <col style={{ width: "13%" }} />
+                  <col style={{ width: "22%" }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th scope="col">Lớp</th>
+                    <th scope="col">Giáo viên</th>
+                    <th scope="col" aria-sort="descending">Ngày học</th>
+                    <th scope="col">Giờ học</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {schedulePage.items.map((s) => (
+                    <tr key={s.id} onClick={() => navigate(`/admin/classes/${s.classId}`)}>
+                      <td className="admin-table-cell--key">{s.className ?? `Lớp #${s.classId}`}</td>
+                      <td className="admin-table-cell--key admin-table-cell--wrap">{s.teacherName || "—"}</td>
+                      <td className="admin-table-cell--key">{formatDate(s.sessionDate)}</td>
+                      <td className="num">
+                        {formatTime(s.startTime)} - {formatTime(s.endTime)}
+                      </td>
+                      <td>
+                        <span className={`status-badge ${STATUS_BADGE_CLASS[s.status]}`}>
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                          </svg>
+                          {STATUS_LABEL[s.status]}
+                        </span>
+                      </td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <div className="admin-actions">
+                          {(s.status === "SCHEDULED" || s.status === "COMPLETED") && (
+                            <Link className="admin-btn admin-btn--primary" to={`/admin/sessions/${s.id}`}>Chi tiết buổi học</Link>
+                          )}
+                          {s.status === "SCHEDULED" && <>
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--neutral"
+                              disabled={pendingActionId === s.id}
+                              onClick={() => openEditForm(s)}
+                            >
+                              Dời lịch
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--success"
+                              disabled={pendingActionId === s.id}
+                              onClick={() => handleComplete(s.id)}
+                            >
+                              Hoàn thành
+                            </button>
+                            <button
+                              type="button"
+                              className="admin-btn admin-btn--danger"
+                              disabled={pendingActionId === s.id}
+                              onClick={() => handleCancel(s.id)}
+                            >
+                              Huỷ
+                            </button>
+                          </>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+            </div>
+          )}
+        </SkeletonHandoff>
         <TablePagination label="Phân trang lịch dạy" {...schedulePage} />
       </section>
     </div>

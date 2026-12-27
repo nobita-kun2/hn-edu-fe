@@ -1,3 +1,5 @@
+import { SkeletonHandoff } from "../../components/motion/SkeletonHandoff";
+import { AnimatedToggle } from "../../components/motion/Controls";
 import { TablePagination } from "../../components/common/TablePagination";
 import { useListPage } from "../../hooks/useListPage";
 import { AdminListFilters } from "./AdminListFilters";
@@ -81,6 +83,7 @@ export function ProgramManagementPage() {
     const ok = await confirm({
       message: "Xoá chương trình đào tạo này? Hành động không thể hoàn tác.",
       confirmText: "Xoá",
+      requireHold: true,
       danger: true,
     });
     if (!ok) return;
@@ -148,7 +151,7 @@ export function ProgramManagementPage() {
 
               <div className="admin-field">
                 <label className="admin-checkbox-label" htmlFor="program-visible">
-                  <input
+                  <AnimatedToggle
                     id="program-visible"
                     type="checkbox"
                     checked={form.visibleOnHomepage}
@@ -187,61 +190,61 @@ export function ProgramManagementPage() {
               onChange={(homepage) => setFilters({ ...filters, homepage })} />
           </div>
         </AdminListFilters>
-        {programPage.loading ? (
-          <p className="admin-hint">Đang tải danh sách…</p>
-        ) : programPage.error ? (
-          <button type="button" className="admin-btn admin-btn--neutral" onClick={programPage.refresh}>Tải lại danh sách</button>
-        ) : programPage.total === 0 ? (
-          <p className="admin-hint">Không có kết quả phù hợp.</p>
-        ) : (
-          <div className="admin-table-wrap">
-            <DataTable className="admin-table" caption={<>Danh sách chương trình đào tạo ({programPage.total})</>}>
-              <thead>
-                <tr>
-                  <th scope="col">Tên chương trình</th>
-                  <th scope="col">Mô tả</th>
-                  <th scope="col">Trang chủ</th>
-                  <th scope="col">Ngày tạo</th>
-                  <th scope="col">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {programPage.items.map((p) => (
-                  <tr key={p.id}>
-                    <td className="admin-table-cell--key">{p.name}</td>
-                    <td className="admin-table-cell--wrap">{p.description || "—"}</td>
-                    <td>
-                      <span
-                        className={`status-badge ${p.visibleOnHomepage ? "status-badge--success" : "status-badge--danger"}`}
-                      >
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
-                        </svg>
-                        {p.visibleOnHomepage ? "Hiển thị" : "Đã ẩn"}
-                      </span>
-                    </td>
-                    <td>{formatDateTime(p.createdAt)}</td>
-                    <td>
-                      <div className="admin-actions">
-                        <button type="button" className="admin-btn admin-btn--neutral" onClick={() => openEditForm(p)}>
-                          Sửa
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn--danger"
-                          disabled={pendingActionId === p.id}
-                          onClick={() => handleDelete(p.id)}
-                        >
-                          Xoá
-                        </button>
-                      </div>
-                    </td>
+        <SkeletonHandoff loading={programPage.loading} refreshing={programPage.refreshing}>
+          {programPage.error ? (
+            <button type="button" className="admin-btn admin-btn--neutral" onClick={programPage.refresh}>Tải lại danh sách</button>
+          ) : programPage.total === 0 ? (
+            <p className="admin-hint">Không có kết quả phù hợp.</p>
+          ) : (
+            <div className="admin-table-wrap">
+              <DataTable className="admin-table" caption={<>Danh sách chương trình đào tạo ({programPage.total})</>}>
+                <thead>
+                  <tr>
+                    <th scope="col">Tên chương trình</th>
+                    <th scope="col">Mô tả</th>
+                    <th scope="col">Trang chủ</th>
+                    <th scope="col">Ngày tạo</th>
+                    <th scope="col">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {programPage.items.map((p) => (
+                    <tr key={p.id}>
+                      <td className="admin-table-cell--key">{p.name}</td>
+                      <td className="admin-table-cell--wrap">{p.description || "—"}</td>
+                      <td>
+                        <span
+                          className={`status-badge ${p.visibleOnHomepage ? "status-badge--success" : "status-badge--danger"}`}
+                        >
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" />
+                          </svg>
+                          {p.visibleOnHomepage ? "Hiển thị" : "Đã ẩn"}
+                        </span>
+                      </td>
+                      <td>{formatDateTime(p.createdAt)}</td>
+                      <td>
+                        <div className="admin-actions">
+                          <button type="button" className="admin-btn admin-btn--neutral" onClick={() => openEditForm(p)}>
+                            Sửa
+                          </button>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--danger"
+                            disabled={pendingActionId === p.id}
+                            onClick={() => handleDelete(p.id)}
+                          >
+                            Xoá
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+            </div>
+          )}
+        </SkeletonHandoff>
         <TablePagination label="Phân trang chương trình đào tạo" {...programPage} />
       </section>
     </div>

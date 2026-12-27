@@ -1,4 +1,6 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { motion } from "motion/react";
+import { ActivePill } from "../motion/Controls";
+import { useId, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Modal } from "../common/Modal";
 import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
@@ -183,6 +185,7 @@ const NAV_ITEMS: Record<UserRole, NavItem[]> = {
     { to: "/admin/schedules", label: "Quản lý Lịch dạy", icon: <CalendarIcon /> },
     { to: "/admin/quizzes/new", label: "Soạn Quiz", icon: <PencilIcon /> },
     { to: "/admin/tuition", label: "Quản lý Học phí", icon: <WalletIcon /> },
+    { to: "/admin/quizzes/results", label: "Tổng kết lớp", icon: <ClipboardCheckIcon /> },
     { to: "/admin/reports", label: "Báo cáo thu học phí", icon: <ChartIcon /> },
     { to: "/admin/testimonials", label: "Lời chia sẻ trang chủ", icon: <ChatIcon /> },
     { to: "/admin/certificates", label: "Chứng chỉ", icon: <AwardIcon /> },
@@ -222,12 +225,16 @@ export function MainLayout() {
   const isMobile = useSyncExternalStore(subscribeMobile, () => mobileQuery.matches);
 
   const navItems = user ? NAV_ITEMS[user.role] : [];
+  const navGroup = useId();
   const navigation = (
     <nav className="app-nav" aria-label="Điều hướng chính">
       {navItems.map(item => <NavLink key={item.to} to={item.to} end={item.end}
         className={({ isActive }) => `app-nav-item ${isActive ? "app-nav-item--active" : ""}`}
         onClick={() => setIsSidebarOpen(false)}>
-        <span className="app-nav-item-icon">{item.icon}</span>{item.label}
+        {({ isActive }) => <>
+          {isActive && <ActivePill group={navGroup} />}
+          <span className="app-nav-item-icon">{item.icon}</span>{item.label}
+        </>}
       </NavLink>)}
     </nav>
   );
@@ -271,7 +278,7 @@ export function MainLayout() {
         {user && (
           <div className="app-header-right">
             <NotificationBell />
-            <button
+            <motion.button whileTap={{ scaleX: 1.06, scaleY: 0.9 }} transition={{ type: "spring", stiffness: 500, damping: 35 }}
               type="button"
               className="app-header-theme-btn"
               aria-label="Chuyển giao diện sáng/tối"
@@ -279,7 +286,7 @@ export function MainLayout() {
               onClick={toggleTheme}
             >
               {theme === "dark" ? <SunIcon /> : <MoonIcon />}
-            </button>
+            </motion.button>
             <NavLink to="/profile" className="app-header-user">
               <UserAvatar avatarUrl={user.avatarUrl} fullName={user.fullName} size={32} />
               <span className="app-header-user-info">

@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { useAuth } from "../../hooks/useAuth";
@@ -35,7 +36,7 @@ export function LandingHeader({ showTeachers = false, showTestimonials = false }
           {showTestimonials && <Link to="/#testimonials">Chia sẻ</Link>}
         </nav>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <button
+          <motion.button whileTap={{ scaleX: 1.06, scaleY: 0.9 }} transition={{ type: "spring", stiffness: 500, damping: 35 }}
             className="theme-toggle"
             type="button"
             aria-label="Chuyển giao diện sáng/tối"
@@ -52,7 +53,7 @@ export function LandingHeader({ showTeachers = false, showTestimonials = false }
                 <path d="M12 2.5V5M12 19V21.5M4.2 4.2L6 6M18 18L19.8 19.8M2.5 12H5M19 12H21.5M4.2 19.8L6 18M18 6L19.8 4.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
               </svg>
             )}
-          </button>
+          </motion.button>
           {isLoggedIn && user ? (
             <button
               type="button"

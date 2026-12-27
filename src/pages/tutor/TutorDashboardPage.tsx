@@ -121,7 +121,7 @@ export function TutorDashboardPage() {
         <div className="admin-page-header">
           <h1>Dashboard</h1>
         </div>
-        <LoadingIndicator />
+        <LoadingIndicator shape="cards" />
       </div>
     );
   }
@@ -163,7 +163,8 @@ export function TutorDashboardPage() {
 
   const classStatusBreakdown = [
     { name: "Đang dạy", value: activeClasses.length, color: "var(--color-success)" },
-    { name: "Đã đóng", value: data.classes.length - activeClasses.length, color: "var(--color-ink-soft)" },
+    { name: "Chuẩn bị khai giảng", value: data.classes.filter((c) => c.status === "UPCOMING").length, color: "var(--color-primary)" },
+    { name: "Đã đóng", value: data.classes.filter((c) => c.status === "CLOSED").length, color: "var(--color-ink-soft)" },
   ];
 
   const quizSkillBreakdown = [

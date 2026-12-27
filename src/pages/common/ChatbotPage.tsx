@@ -1,3 +1,4 @@
+import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { isAxiosError } from "axios";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -150,6 +151,7 @@ export function ChatbotPage() {
       title: "Xóa cuộc trò chuyện?",
       message: "Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xóa.",
       confirmText: "Xóa cuộc trò chuyện",
+      requireHold: true,
       danger: true,
     })) return;
     void operate(async (signal) => {
@@ -254,7 +256,7 @@ export function ChatbotPage() {
             </button>
           </div>
           <div className="chat-sessions">
-            {sessionsState === "loading" && <p role="status">Đang tải lịch sử…</p>}
+            {sessionsState === "loading" && <Skeleton label="Đang tải lịch sử…" shape="compact" />}
             {sessionsState === "error" && <button className="chat-button" disabled={busy} onClick={() => loadSessions(0)}>Tải lại lịch sử</button>}
             {sessionsState === "ready" && !sessions.length && <p>Chưa có cuộc trò chuyện.</p>}
             <ul>

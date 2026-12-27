@@ -1,3 +1,4 @@
+import { ActivePill } from "../motion/Controls";
 import { useId } from "react";
 import { SearchableSelect } from "./SearchableSelect";
 import "./TablePagination.css";
@@ -38,7 +39,7 @@ export function TablePagination({ label, total, totalPages, page, size, loading,
           ? <span key={entry} aria-hidden="true">…</span>
           : <button key={entry} type="button" aria-label={"Trang " + (entry + 1)}
               aria-current={page === entry ? "page" : undefined} aria-disabled={loading || undefined}
-              onClick={() => { if (!loading && entry !== page) setPage(entry); }}>{entry + 1}</button>)}
+              onClick={() => { if (!loading && entry !== page) setPage(entry); }}>{page === entry && <ActivePill group={sizeId} />}{entry + 1}</button>)}
         <button type="button" aria-label="Trang sau" disabled={loading || page >= totalPages - 1} onClick={() => setPage(page + 1)}>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
         </button>

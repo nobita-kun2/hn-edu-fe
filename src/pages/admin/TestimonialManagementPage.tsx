@@ -1,3 +1,7 @@
+import { Skeleton } from "../../components/motion/SkeletonHandoff";
+import { useUploadProgress } from "../../hooks/useUploadProgress";
+import { ProgressButton } from "../../components/motion/ProgressButton";
+import { AnimatedToggle } from "../../components/motion/Controls";
 import { useEffect, useState, type FormEvent } from "react";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useToast } from "../../hooks/useToast";
@@ -61,6 +65,7 @@ export function TestimonialManagementPage() {
     if (item) requestAnimationFrame(() => document.getElementById("testimonial-author")?.focus());
   }
 
+  const upload = useUploadProgress();
   async function save(event: FormEvent) {
     event.preventDefault();
     if (busy || fileError) return;
@@ -69,15 +74,18 @@ export function TestimonialManagementPage() {
       showToast("Nhập tên hiển thị và nội dung chia sẻ.", "error");
       return;
     }
+    upload.reset();
     setBusy(true);
     try {
-      const saved = editing ? await testimonialService.update(editing.id, payload, file)
-        : await testimonialService.create(payload, file);
+      const saved = editing ? await testimonialService.update(editing.id, payload, file, upload.onProgress)
+        : await testimonialService.create(payload, file, upload.onProgress);
       setItems((current) => [...current.filter((item) => item.id !== saved.id), saved]
         .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id));
+      upload.setOutcome("success");
       edit(null);
       showToast("Đã lưu lời chia sẻ.", "success");
     } catch {
+      upload.setOutcome("error");
       showToast("Không lưu được lời chia sẻ. Vui lòng kiểm tra dữ liệu và thử lại.", "error");
     } finally {
       setBusy(false);
@@ -85,7 +93,8 @@ export function TestimonialManagementPage() {
   }
 
   async function remove(item: Testimonial) {
-    if (!await confirm({ title: "Xóa lời chia sẻ?", message: item.author, confirmText: "Xóa", danger: true })) return;
+    if (!await confirm({ title: "Xóa lời chia sẻ?", message: item.author, confirmText: "Xóa", requireHold: true, danger: true })) return;
+    upload.reset();
     setBusy(true);
     try {
       await testimonialService.remove(item.id);
@@ -137,10 +146,10 @@ export function TestimonialManagementPage() {
               <textarea required rows={4} maxLength={1200} value={draft.quote}
                 onChange={(event) => setDraft({ ...draft, quote: event.target.value })} />
             </label>
-            <p><label><input type="checkbox" checked={draft.published}
+            <p><label><AnimatedToggle type="checkbox" checked={draft.published}
               onChange={(event) => setDraft({ ...draft, published: event.target.checked })} /> Hiển thị trên trang chủ</label></p>
             <div className="admin-form-actions">
-              <button className="admin-btn admin-btn--primary" disabled={!!fileError} type="submit">Lưu lời chia sẻ</button>
+              <ProgressButton busy={busy && !!file} percent={upload.percent} outcome={upload.outcome} className="admin-btn admin-btn--primary" disabled={busy || !!fileError} type="submit">Lưu lời chia sẻ</ProgressButton>
               {editing && <button className="admin-btn admin-btn--neutral" type="button" onClick={() => edit(null)}>Hủy sửa</button>}
             </div>
           </fieldset>
@@ -148,7 +157,7 @@ export function TestimonialManagementPage() {
       </section>
       <section className="admin-card">
         <h2>Lời chia sẻ đã lưu</h2>
-        {status === "loading" && <p role="status">Đang tải…</p>}
+        {status === "loading" && <Skeleton label="Đang tải…" shape="compact" />}
         {status === "error" && <p role="alert">Không tải được lời chia sẻ. Vui lòng tải lại trang.</p>}
         {status === "ready" && items.length === 0 && <p className="admin-hint">Chưa có lời chia sẻ.</p>}
         <ul className="testimonial-admin-list">

@@ -1,3 +1,6 @@
+import { ExpandableSearch } from "../motion/Controls";
+import { AnimatedMenu } from "../motion/AnimatedMenu";
+import { AnimatePresence } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import "./SearchableSelect.css";
 
@@ -100,8 +103,8 @@ export function SearchableSelect({ id, name, value, onChange, options,
           <path d="M6 6L18 18M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
       </button>}
-      {isOpen && <div className="searchable-select-popover">
-        <input ref={searchRef} type="search" role="combobox" aria-label={label ? `Tìm ${label}` : searchPlaceholder}
+      <AnimatePresence>{isOpen && <AnimatedMenu>
+        <ExpandableSearch ref={searchRef} type="search" role="combobox" aria-label={label ? `Tìm ${label}` : searchPlaceholder}
           aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={filtered.length ? `${listId}-${active}` : undefined}
           className="searchable-select-search" placeholder={searchPlaceholder} value={query}
@@ -113,7 +116,7 @@ export function SearchableSelect({ id, name, value, onChange, options,
             onPointerDown={event => event.preventDefault()} onClick={() => select(option.value)}>{option.label}</div>)}
         </div>
         {!filtered.length && <p className="searchable-select-empty" role="status">{emptyLabel}</p>}
-      </div>}
+      </AnimatedMenu>}</AnimatePresence>
     </div>
   );
 }

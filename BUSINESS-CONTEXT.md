@@ -21,11 +21,20 @@ Program → Course → Class → Schedule. Mỗi lớp có một giáo viên ph�
 
 - Admin tạo/sửa/đóng lớp, gán giáo viên, thêm học viên; gỡ học viên theo danh sách studentUserIds. Student không tự đăng ký lớp.
 - Kiểm tra sĩ số, tài khoản ACTIVE, vai trò phù hợp và đăng ký trùng.
-- Admin tạo lịch trực tiếp thành SCHEDULED; Teacher gửi PENDING_APPROVAL. Admin duyệt hoặc từ chối.
+- Admin tạo buổi SCHEDULED. Giáo viên chỉ đề xuất đổi buổi đã có. Admin duyệt hoặc từ chối và hai bên tra cứu lịch sử quyết định.
 - Trạng thái lịch: PENDING_APPROVAL, SCHEDULED, CANCELLED, COMPLETED, REJECTED. Student không thấy lịch chờ duyệt/từ chối.
 - Chống trùng lịch giáo viên, gồm lịch chờ duyệt; có dời, huỷ và hoàn thành.
 - Nhắc trước 30 phút theo giờ Việt Nam, chỉ lịch SCHEDULED của lớp ACTIVE. Gửi tới giáo viên và học viên ACTIVE còn trong lớp qua thông báo và email.
 - Chống nhắc trùng theo buổi/người nhận/phiên bản ngày giờ. Dời lịch tạo phiên bản mới; email chờ gửi được kiểm tra lại trước khi gửi. Sau restart có gửi bù nếu buổi chưa bắt đầu.
+
+- Lớp UPCOMING hiển thị riêng với ACTIVE và CLOSED. Admin và giáo viên phụ trách có thể mở buổi học, điểm danh, xem lịch sử và xuất tổng kết lớp.
+- Với quiz dùng chung, báo cáo theo lớp chỉ lấy học viên đang ghi danh. Học viên theo dõi tiến bộ theo thời điểm nộp, mỗi quiz được tính một lần. Giải thích do người soạn nhập và chỉ hiển thị cho học viên sau khi nộp.
+
+### Đối chiếu tổng kết lớp
+
+- Chuyên cần bằng số lượt có mặt và đi muộn chia cho số lượt đã điểm danh. Lượt chưa đánh dấu không tham gia phép tính.
+- Điểm trung bình chỉ tính bài đã nộp. Khi kiểm tra kết quả, đối chiếu số lượt nộp với sĩ số đang học nhân số quiz được giao, gồm cả quiz cấp khóa.
+- Giáo viên tra cứu lịch sử đổi lịch của lớp phụ trách. Khi đề xuất chờ duyệt, lịch hiện tại vẫn có hiệu lực. Khi từ chối, lưu lý do để giáo viên tra cứu.
 
 ## 5. Quiz và học liệu
 
