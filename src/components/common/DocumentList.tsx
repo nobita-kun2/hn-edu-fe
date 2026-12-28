@@ -152,12 +152,20 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
     }
   }
 
-  async function openPreview(doc: CourseDocument) {
+  async function openDocument(doc: CourseDocument, download = false) {
     if (previewLoadingId !== null) return;
     setPreviewLoadingId(doc.id);
     try {
       const blob = await documentService.downloadBlob(doc.id);
       const blobUrl = URL.createObjectURL(blob);
+      if (download) {
+        const link = document.createElement("a");
+        link.href = blobUrl;
+        link.download = doc.fileName;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        return;
+      }
       setPreview({ title: doc.fileName, kind: doc.fileType === "PDF" ? "PDF" : "IMAGE", blobUrl });
     } catch (error) {
       if (!isAxiosError(error) || !error.response?.data?.message) {
@@ -235,16 +243,19 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
 
                 {doc.fileType === "MP3" && <AudioPlayerItem id={doc.id} />}
 
-                {(doc.fileType === "PDF" || doc.fileType === "IMAGE") && (
+                {doc.fileType !== "VIDEO_LINK" && (
                   <div className="admin-actions">
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--neutral"
-                      aria-disabled={previewLoadingId !== null}
-                      onClick={() => openPreview(doc)}
-                    >
-                      {previewLoadingId === doc.id ? "Đang mở..." : "Xem"}
+                    {doc.fileType !== "MP3" && (
+                      <button type="button" className="admin-btn admin-btn--neutral"
+                        disabled={previewLoadingId !== null} onClick={() => openDocument(doc)}>
+                        Xem
+                      </button>
+                    )}
+                    <button type="button" className="admin-btn admin-btn--neutral"
+                      disabled={previewLoadingId !== null} onClick={() => openDocument(doc, true)}>
+                      Tải xuống
                     </button>
+                    {previewLoadingId === doc.id && <InlineSpinner label="Đang tải..." />}
                   </div>
                 )}
 

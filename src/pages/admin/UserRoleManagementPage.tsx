@@ -58,6 +58,8 @@ export function UserRoleManagementPage({ role }: Props) {
   const [homepageDraft, setHomepageDraft] = useState<TeacherHomepageSettings | null>(null);
   const [savingHomepage, setSavingHomepage] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [studentDraft, setStudentDraft] = useState<AdminUserResponse | null>(null);
+  const [savingStudent, setSavingStudent] = useState(false);
 
   const personLabel = PERSON_LABEL[role];
 
@@ -73,6 +75,25 @@ export function UserRoleManagementPage({ role }: Props) {
   function homepageSetting(userId: number): TeacherHomepageSettings {
     return homepageSettings?.find((item) => item.userId === userId)
       ?? { userId, visibleOnHomepage: true, displayOrder: 100, introductionVideoUrl: null, description: null };
+  }
+
+  async function saveStudent() {
+    if (!studentDraft || savingStudent) return;
+    setSavingStudent(true);
+    try {
+      await adminUserService.updateStudent(studentDraft.id, {
+        fullName: studentDraft.fullName.trim(),
+        phone: studentDraft.phone?.trim() ?? "",
+        description: studentDraft.description?.trim() ?? "",
+      });
+      accountPage.refresh();
+      setStudentDraft(null);
+      showToast("Đã cập nhật hồ sơ học viên.");
+    } catch (error) {
+      showToast(isAxiosError(error) && error.response?.data?.message || "Không lưu được hồ sơ học viên.", "error");
+    } finally {
+      setSavingStudent(false);
+    }
   }
 
   async function saveHomepage() {
@@ -234,7 +255,7 @@ export function UserRoleManagementPage({ role }: Props) {
 
       <section className="admin-card">
         <h2>Danh sách {personLabel} ({accountPage.total})</h2>
-        <AdminListFilters label="Tìm theo họ tên hoặc email/tên đăng nhập" query={filters.query}
+        <AdminListFilters label={role === "STUDENT" ? "Tìm theo họ tên, email/tên đăng nhập hoặc số điện thoại" : "Tìm theo họ tên hoặc email/tên đăng nhập"} query={filters.query}
           onQueryChange={(query) => setFilters({ ...filters, query })}
           onReset={() => setFilters(emptyFilters)} count={accountPage.total}>
           <div className="admin-field">
@@ -265,6 +286,7 @@ export function UserRoleManagementPage({ role }: Props) {
                     <th scope="col">Ảnh</th>
                     <th scope="col">Họ và tên</th>
                     <th scope="col">Email</th>
+                    {role === "STUDENT" && <th scope="col">Số điện thoại</th>}
                     <th scope="col">Mô tả</th>
                     {role === "STUDENT" && <th scope="col">Giáo viên mong muốn</th>}
                     <th scope="col">Trạng thái</th>
@@ -280,10 +302,11 @@ export function UserRoleManagementPage({ role }: Props) {
                       </td>
                       <td className="admin-table-cell--key admin-table-cell--wrap">{u.fullName}</td>
                       <td className="admin-table-cell--key admin-table-cell--wrap">{u.username}</td>
+                      {role === "STUDENT" && <td className="admin-table-cell--key">{u.phone || "—"}</td>}
                       <td>
-                        {role === "TEACHER" && u.description
+                        {u.description
                           ? <span className="teacher-description-preview" title={u.description}>{u.description}</span>
-                          : u.description || "—"}
+                          : "—"}
                       </td>
                       {role === "STUDENT" && <td className="admin-table-cell--key admin-table-cell--wrap">{u.preferredTeacherName || "—"}</td>}
                       <td>
@@ -302,6 +325,11 @@ export function UserRoleManagementPage({ role }: Props) {
                       )}
                       <td>
                         <div className="admin-actions">
+                          {role === "STUDENT" && (
+                            <button type="button" className="admin-btn admin-btn--neutral"
+                              aria-label={`Sửa hồ sơ ${u.fullName}`} disabled={pendingActionId === u.id}
+                              onClick={() => setStudentDraft(u)}>Sửa</button>
+                          )}
                           {u.status === "LOCKED" ? (
                             <button
                               type="button"
@@ -342,6 +370,37 @@ export function UserRoleManagementPage({ role }: Props) {
         </SkeletonHandoff>
         <TablePagination label="Phân trang tài khoản" {...accountPage} />
       </section>
+      {role === "STUDENT" && studentDraft && (
+        <Modal title={`Sửa hồ sơ học viên · ${studentDraft.username}`} className="student-profile-editor"
+          dismissible={!savingStudent} onClose={() => setStudentDraft(null)}>
+          <form className="admin-form" onSubmit={(event) => { event.preventDefault(); void saveStudent(); }}>
+            <div className="admin-field">
+              <label htmlFor="student-name">Họ và tên</label>
+              <input id="student-name" required maxLength={255} pattern={".*\\S.*"} value={studentDraft.fullName}
+                onChange={(event) => setStudentDraft({ ...studentDraft, fullName: event.target.value })} />
+            </div>
+            <div className="admin-field">
+              <label htmlFor="student-phone">Số điện thoại</label>
+              <input id="student-phone" type="tel" maxLength={12} pattern="0[0-9]{9}|[+]84[0-9]{9}"
+                aria-describedby="student-phone-help" value={studentDraft.phone ?? ""}
+                onChange={(event) => setStudentDraft({ ...studentDraft, phone: event.target.value })} />
+              <small className="admin-hint" id="student-phone-help">Nhập 10 chữ số bắt đầu bằng 0 hoặc 9 chữ số sau +84.</small>
+            </div>
+            <div className="admin-field">
+              <label htmlFor="student-description">Mô tả</label>
+              <textarea id="student-description" rows={3} maxLength={1000} value={studentDraft.description ?? ""}
+                onChange={(event) => setStudentDraft({ ...studentDraft, description: event.target.value })} />
+            </div>
+            <div className="admin-form-actions">
+              <button type="submit" className="admin-btn admin-btn--primary" disabled={savingStudent}>
+                {savingStudent ? "Đang lưu…" : "Lưu"}
+              </button>
+              <button type="button" className="admin-btn admin-btn--neutral" disabled={savingStudent}
+                onClick={() => setStudentDraft(null)}>Huỷ</button>
+            </div>
+          </form>
+        </Modal>
+      )}
       {role === "TEACHER" && homepageDraft && (
         <Modal title={`Trang chủ · ${accountPage.items.find((user) => user.id === homepageDraft.userId)?.fullName ?? "Giáo viên"}`}
           onClose={() => setHomepageDraft(null)} dismissible={!savingHomepage}>

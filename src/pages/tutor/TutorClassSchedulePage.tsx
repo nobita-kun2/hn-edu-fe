@@ -178,6 +178,7 @@ export function TutorClassSchedulePage() {
             Học phí: {formatCurrency(cls.tuitionFee)} · Sĩ số: {cls.currentStudents}/{cls.maxStudents}
           </p>
         </div>
+        <Link to={`/tutor/quizzes/results?classId=${classId}`} className="admin-btn admin-btn--neutral">Tổng kết lớp</Link>
       </div>
 
       {requestTarget && (
@@ -328,6 +329,11 @@ export function TutorClassSchedulePage() {
             </DataTable>
           </div>
         )}
+      </section>
+
+      <section className="admin-card">
+        <h2>Học liệu chung của khóa học</h2>
+        <DocumentList key={cls.courseId} courseId={cls.courseId} canManage={false} />
       </section>
 
       <section className="admin-card">

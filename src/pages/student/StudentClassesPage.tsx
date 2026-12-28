@@ -95,19 +95,22 @@ export function StudentClassesPage() {
                         <ClassStatusBadge {...cls} />
                       </td>
                       <td>
-                        {cls.status === "ACTIVE" && (
-                          <div className="admin-actions">
-                            <Link to={`/student/classes/${cls.id}/quizzes`} className="admin-btn admin-btn--neutral">
-                              Quiz
-                            </Link>
+                        <div className="admin-actions">
+                          <Link to={`/student/quizzes/results?classId=${cls.id}`} className="admin-btn admin-btn--neutral">Tổng kết lớp</Link>
+                          {(cls.status === "ACTIVE" || cls.status === "UPCOMING") && <>
+                            {cls.status === "ACTIVE" && (
+                              <Link to={`/student/classes/${cls.id}/quizzes`} className="admin-btn admin-btn--neutral">
+                                Quiz
+                              </Link>
+                            )}
                             <Link
                               to={`/student/classes/${cls.id}/materials`}
                               className="admin-btn admin-btn--neutral"
                             >
                               Học liệu
                             </Link>
-                          </div>
-                        )}
+                          </>}
+                        </div>
                       </td>
                     </tr>
                   );

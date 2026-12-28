@@ -10,6 +10,10 @@ export interface TeacherHomepageSettings {
 }
 
 export const adminUserService = {
+  updateStudent: (userId: number, profile: { fullName: string; phone: string; description: string }) =>
+    api.put<ApiResponse<AdminUserResponse>>("/admin/users/update-student", profile, { params: { userId } })
+      .then((res) => res.data.result),
+
   getTeacherHomepageSettings: () =>
     api.get<ApiResponse<TeacherHomepageSettings[]>>("/admin/users/get-list-teacher-homepage-settings")
       .then((res) => res.data.result),

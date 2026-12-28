@@ -438,9 +438,9 @@ export function ClassManagementPage() {
       {isFormOpen && (
         <section className="admin-card">
           <h2>{editingId ? "Sửa lớp học" : "Tạo lớp học mới"}</h2>
-          <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
+          <form className="admin-form class-editor" onSubmit={handleFormSubmit} noValidate>
             <FormErrors {...formFieldErrors} />
-            <div className="admin-form-grid">
+            <div className="class-editor-fields">
               <div className="admin-field">
                 <label htmlFor="class-name">Tên lớp</label>
                 <input
@@ -477,9 +477,23 @@ export function ClassManagementPage() {
 
                 {formFieldErrors.errors.courseId && <p id={formFieldErrors.errorId("courseId")} className="field-error">{formFieldErrors.errors.courseId}</p>}
               </div>
-              {form.courseId && (
-                <p>Số buổi học: {courseById.get(Number(form.courseId))?.totalSessions ?? "Chưa cập nhật"}</p>
-              )}
+              <div className="admin-field">
+                <label htmlFor="class-teacher">Giáo viên phụ trách</label>
+                <SearchableSelect
+
+                  value={form.teacherId}
+                  invalid={Boolean(formFieldErrors.errors.teacherId)} {...formFieldErrors.fieldProps("teacherId", "class-teacher")}
+                  onChange={(v) => {
+                    setForm((f) => ({ ...f, teacherId: v }));
+                    formFieldErrors.clearError("teacherId");
+                  }}
+                  options={teachers.map((t) => ({ value: String(t.id), label: `${t.fullName} (${t.username})` }))}
+                  placeholder="-- Chọn giáo viên --"
+                />
+
+                {formFieldErrors.errors.teacherId && <p id={formFieldErrors.errorId("teacherId")} className="field-error">{formFieldErrors.errors.teacherId}</p>}
+              </div>
+
               {form.status !== "CLOSED" && (
                 <div className="admin-field">
                   <label htmlFor="class-status">Trạng thái lớp</label>
@@ -506,31 +520,6 @@ export function ClassManagementPage() {
                   )}
                 </div>
               )}
-
-              <div className="admin-field">
-                <label className="admin-checkbox-label">
-                  <AnimatedToggle type="checkbox" checked={form.visibleOnHomepage}
-                    onChange={(event) => setForm((current) => ({ ...current, visibleOnHomepage: event.target.checked }))} />
-                  Hiển thị công khai trong khóa học
-                </label>
-              </div>
-
-              <div className="admin-field">
-                <label htmlFor="class-teacher">Giáo viên phụ trách</label>
-                <SearchableSelect
-
-                  value={form.teacherId}
-                  invalid={Boolean(formFieldErrors.errors.teacherId)} {...formFieldErrors.fieldProps("teacherId", "class-teacher")}
-                  onChange={(v) => {
-                    setForm((f) => ({ ...f, teacherId: v }));
-                    formFieldErrors.clearError("teacherId");
-                  }}
-                  options={teachers.map((t) => ({ value: String(t.id), label: `${t.fullName} (${t.username})` }))}
-                  placeholder="-- Chọn giáo viên --"
-                />
-
-                {formFieldErrors.errors.teacherId && <p id={formFieldErrors.errorId("teacherId")} className="field-error">{formFieldErrors.errors.teacherId}</p>}
-              </div>
 
               <div className="admin-field">
                 <label htmlFor="class-tuition">Học phí (VNĐ)</label>
@@ -565,7 +554,21 @@ export function ClassManagementPage() {
 
                 {formFieldErrors.errors.maxStudents && <p id={formFieldErrors.errorId("maxStudents")} className="field-error">{formFieldErrors.errors.maxStudents}</p>}
               </div>
+            </div>
 
+            <div className="class-editor-options">
+              <p aria-live="polite">
+                Số buổi học: <strong>{form.courseId
+                  ? courseById.get(Number(form.courseId))?.totalSessions ?? "Chưa cập nhật"
+                  : "Chưa chọn khoá học"}</strong>
+              </p>
+              <div className="admin-field">
+                <label className="admin-checkbox-label">
+                  <AnimatedToggle type="checkbox" checked={form.visibleOnHomepage}
+                    onChange={(event) => setForm((current) => ({ ...current, visibleOnHomepage: event.target.checked }))} />
+                  Hiển thị công khai trong khóa học
+                </label>
+              </div>
               <div className="admin-field">
                 <label className="admin-checkbox-label" htmlFor="class-has-certificate">
                   <AnimatedToggle
@@ -574,7 +577,7 @@ export function ClassManagementPage() {
                     checked={form.hasCertificate}
                     onChange={(e) => setForm((f) => ({ ...f, hasCertificate: e.target.checked }))}
                   />
-                  Lớp có cấp chứng chỉ khi hoàn thành
+                  Cấp chứng chỉ khi hoàn thành
                 </label>
               </div>
             </div>

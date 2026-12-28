@@ -1,4 +1,5 @@
 import { ExpandableSearch } from "../../components/motion/Controls";
+import { AnimatePresence } from "motion/react";
 import { useAuth } from "../../hooks/useAuth";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -10,6 +11,7 @@ import { Modal } from "../../components/common/Modal";
 import { useConfirm } from "../../hooks/useConfirm";
 import { useToast } from "../../hooks/useToast";
 import { quizService } from "../../services/quizService";
+import { scheduleService } from "../../services/scheduleService";
 import { sessionDetailService, type AttendanceStatus, type SessionDetail } from "../../services/sessionDetailService";
 import type { Quiz } from "../../types/quiz.types";
 import { formatDate, formatTime } from "../../utils/format";
@@ -43,6 +45,7 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
   const area = useAuth().user?.role === "ADMIN" ? "admin" : "tutor";
   const [editor, setEditor] = useState<{ quiz?: Quiz }>();
   const [busyQuiz, setBusyQuiz] = useState<number>();
+  const [completing, setCompleting] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -91,11 +94,38 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
   if (!detail) return <LoadingIndicator label="Đang tải buổi học…" />;
   const { schedule } = detail;
 
+  async function completeSession() {
+    if (completing || !await confirm({
+      message: `Đánh dấu hoàn thành buổi học ngày ${formatDate(schedule.sessionDate)} của lớp ${schedule.className}?`,
+      confirmText: "Hoàn thành",
+    })) return;
+    setCompleting(true);
+    try {
+      const updated = await scheduleService.complete(scheduleId);
+      setDetail(current => current && {
+        ...current, inProgress: false, schedule: { ...current.schedule, status: updated.status },
+      });
+      showToast("Đã đánh dấu buổi học hoàn thành.");
+    } catch {
+      showToast("Không thể hoàn thành buổi học. Vui lòng thử lại.", "error");
+    } finally {
+      setCompleting(false);
+    }
+  }
+
   return (
     <div className="admin-page session-workspace">
       <div>
         <BackButton to={`/${area}/classes/${schedule.classId}`} label="Quay về lịch dạy" />
-        <h1>Chi tiết buổi học</h1>
+        <div className="admin-page-header">
+          <h1>Chi tiết buổi học</h1>
+          {schedule.status === "SCHEDULED" && (
+            <button type="button" className="admin-btn admin-btn--success" disabled={completing}
+              onClick={() => void completeSession()}>
+              {completing ? "Đang cập nhật…" : "Đánh dấu hoàn thành buổi học"}
+            </button>
+          )}
+        </div>
       </div>
       <dl className="admin-card session-overview">
         <div><dt>Khóa học</dt><dd>{detail.courseName}</dd><dd>{schedule.className}</dd></div>
@@ -103,7 +133,7 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
         <div><dt>Giờ học</dt><dd>{formatTime(schedule.startTime)}–{formatTime(schedule.endTime)}</dd>
           <dd>{minutesOfDay(schedule.endTime) - minutesOfDay(schedule.startTime)} phút</dd></div>
         <div><dt>Giáo viên</dt><dd>{detail.teacherName || "Chưa phân công"}</dd></div>
-        <div><dt>Trạng thái</dt><dd><span className={`status-badge ${detail.inProgress ? "status-badge--success" : "status-badge--info"}`}>
+        <div><dt>Trạng thái</dt><dd><span className={`status-badge ${detail.inProgress || schedule.status === "COMPLETED" ? "status-badge--success" : "status-badge--info"}`}>
           {detail.inProgress ? "Đang diễn ra" : STATUS_LABELS[schedule.status]}
         </span></dd></div>
       </dl>
@@ -113,8 +143,11 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
         <div className="session-main-panels">
           <section className="admin-card session-panel">
             <h2>Nội dung và học liệu</h2>
-            <LessonPanel key={detail.lessonNumber ?? "unlinked"} detail={detail} onSaved={() => void load()} />
-            {schedule.note && <p className="session-copy">{schedule.note}</p>}
+            <LessonPanel key={detail.lessonNumber ?? "unlinked"} detail={detail}
+              onSaved={area === "admin" ? () => void load() : undefined} />
+            {schedule.note?.trim() && schedule.note.trim() !== detail.lessonContent?.trim() && (
+              <p className="session-copy"><strong>Ghi chú:</strong> {schedule.note}</p>
+            )}
             <DocumentList scheduleId={schedule.id} canManage={detail.editable} initialDocuments={detail.documents} />
           </section>
           <section className="admin-card session-panel">
@@ -148,15 +181,19 @@ function SessionWorkspace({ scheduleId }: { scheduleId: number }) {
           </section>
         </div>
       </div>
-      {editor && (
-        <Modal title={editor.quiz ? "Sửa quiz buổi học" : "Thêm quiz buổi học"} className="session-quiz-drawer" onClose={() => setEditor(undefined)}>
-          <QuizCreatePage sessionEditor={{
-            classId: schedule.classId, scheduleId: schedule.id, quiz: editor.quiz,
-            onClose: () => setEditor(undefined),
-            onSaved: () => { setEditor(undefined); void load(); },
-          }} />
-        </Modal>
-      )}
+      <AnimatePresence>
+        {editor && (
+          <Modal key="quiz-editor" slideIn closeOnBackdrop={!editor.quiz}
+            title={editor.quiz ? "Sửa quiz buổi học" : "Thêm quiz buổi học"}
+            className="session-quiz-drawer" onClose={() => setEditor(undefined)}>
+            <QuizCreatePage sessionEditor={{
+              classId: schedule.classId, scheduleId: schedule.id, quiz: editor.quiz,
+              onClose: () => setEditor(undefined),
+              onSaved: () => { setEditor(undefined); void load(); },
+            }} />
+          </Modal>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -256,7 +293,7 @@ function AttendancePanel({ detail }: { detail: SessionDetail }) {
   );
 }
 
-function LessonPanel({ detail, onSaved }: { detail: SessionDetail; onSaved: () => void }) {
+function LessonPanel({ detail, onSaved }: { detail: SessionDetail; onSaved?: () => void }) {
   const { showToast } = useToast();
   const [value, setValue] = useState(detail.lessonNumber?.toString() ?? "");
   const [saving, setSaving] = useState(false);
@@ -266,7 +303,7 @@ function LessonPanel({ detail, onSaved }: { detail: SessionDetail; onSaved: () =
     setSaving(true);
     try {
       await sessionDetailService.setLessonNumber(detail.schedule.id, value ? Number(value) : null);
-      onSaved();
+      onSaved?.();
       showToast("Đã cập nhật lộ trình buổi học.", "success");
     } catch {
       // The API client displays the error.
@@ -280,16 +317,15 @@ function LessonPanel({ detail, onSaved }: { detail: SessionDetail; onSaved: () =
       <h3>{detail.lessonNumber ? `Buổi ${detail.lessonNumber} trong lộ trình` : "Lộ trình khóa học"}</h3>
       <p className="session-copy">{detail.lessonContent
         || (detail.lessonNumber ? "Buổi này chưa có nội dung trong khóa học." : "Chưa gắn nội dung lộ trình.")}</p>
-      {detail.editable && detail.totalSessions && (
+      {onSaved && detail.editable && detail.totalSessions && (
         <form className="session-lesson-form" onSubmit={save}>
           <div className="admin-field">
             <label htmlFor="session-lesson-number">Buổi tương ứng trong lộ trình</label>
             <input id="session-lesson-number" type="number" min={1} max={detail.totalSessions} step={1}
               value={value} onChange={event => setValue(event.target.value)} disabled={saving}
-              aria-describedby="session-lesson-hint" />
+            />
           </div>
           <button type="submit" className="admin-btn admin-btn--neutral" disabled={saving || value === (detail.lessonNumber?.toString() ?? "")}>Lưu liên kết</button>
-          <p id="session-lesson-hint" className="admin-hint session-lesson-hint">Ví dụ nhập 3 để dùng nội dung Buổi 3 của khóa học.</p>
         </form>
       )}
     </div>

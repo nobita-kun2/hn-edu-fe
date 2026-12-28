@@ -1,7 +1,8 @@
 import { AnimatedTabs } from "../../components/motion/Controls";
 import { AttendanceHistory, ExportReport } from "./ReportTools";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
 import { DataTable } from "../../components/common/DataTable";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { Modal } from "../../components/common/Modal";
@@ -43,20 +44,55 @@ export function QuizResultsByClassPage() {
   const selected = classes.find((item) => String(item.id) === classId);
   return (
     <div className="admin-page">
-      <h1>Kết quả học tập theo lớp</h1>
+      <h1>Tổng kết lớp</h1>
       <section className="admin-card admin-field">
         <label htmlFor="results-class">Lớp học</label>
         <SearchableSelect id="results-class" value={selected ? classId : ""}
           onChange={(value) => setParams({ classId: value })}
           options={classes.map((item) => ({ value: String(item.id), label: item.name }))}
-          placeholder={classes.length ? "Chọn lớp" : "Bạn chưa được phân công lớp nào"} />
+          placeholder={classes.length ? "Chọn lớp" : "Bạn chưa có lớp học nào"} />
       </section>
       {selected && <Report key={selected.id} classId={selected.id} className={selected.name} />}
     </div>
   );
 }
 
+function PersonalReport({ report }: { report: ClassReport }) {
+  const student = report.students[0];
+  if (!student) return <p className="admin-hint">Chưa có dữ liệu tổng kết.</p>;
+  const results = new Map(report.submissions.map(row => [row.quizId, row]));
+  return <div className="class-report">
+    <section className="admin-card">
+      <h2>Kết quả của {student.name}</h2>
+      <dl className="report-metrics">
+        <div><dt>Có mặt</dt><dd>{student.present}</dd></div>
+        <div><dt>Đi muộn</dt><dd>{student.late}</dd></div>
+        <div><dt>Vắng</dt><dd>{student.absent}</dd></div>
+        <div><dt>Quiz đã nộp</dt><dd>{results.size}/{report.quizzes.length}</dd></div>
+      </dl>
+      <AttendanceHistory report={report} studentId={student.id} />
+    </section>
+    <section className="admin-card">
+      <h2>Kết quả quiz</h2>
+      {!report.quizzes.length ? <p className="admin-hint">Lớp chưa có quiz.</p> :
+        <DataTable className="admin-table" caption="Kết quả quiz cá nhân">
+          <thead><tr><th scope="col">Quiz</th><th scope="col">Số câu đúng</th><th scope="col">Điểm</th><th scope="col">Kết quả</th></tr></thead>
+          <tbody>{report.quizzes.map(quiz => {
+            const result = results.get(quiz.id);
+            return <tr key={quiz.id}>
+              <td className="admin-table-cell--key">{quiz.title}</td>
+              <td>{result ? `${result.totalCorrect}/${result.totalQuestions}` : "—"}</td>
+              <td>{result?.score ?? "—"}</td>
+              <td>{result ? <Link className="admin-btn admin-btn--neutral" to={`/student/quizzes/${quiz.id}/result`}>Xem bài</Link> : "Chưa nộp"}</td>
+            </tr>;
+          })}</tbody>
+        </DataTable>}
+    </section>
+  </div>;
+}
+
 function Report({ classId, className }: { classId: number; className: string }) {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [report, setReport] = useState<ClassReport>();
   const [failed, setFailed] = useState(false);
@@ -78,6 +114,7 @@ function Report({ classId, className }: { classId: number; className: string }) 
 
   if (failed) return <p role="alert">Không tải được kết quả lớp. Vui lòng tải lại trang.</p>;
   if (!report) return <LoadingIndicator />;
+  if (user?.role === "STUDENT") return <PersonalReport report={report} />;
   const { students, quizzes } = report;
   const names = new Map(students.map((student) => [student.id, student.name]));
   const grouped = new Map<number, ClassReport["submissions"]>();

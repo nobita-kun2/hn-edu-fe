@@ -44,7 +44,7 @@ export function QuizTakePage() {
           setRemaining(clock.current ? Math.max(0, Math.ceil(clock.current.deadline / 1000)) : null);
         }
         setError("");
-      } catch { if (!stopped) setError("Không kết nối được máy chủ. Đáp án chưa được xác nhận lưu; hãy thử lại khi có mạng."); }
+      } catch { if (!stopped) setError("Không kết nối được server. Đáp án chưa được xác nhận lưu; hãy thử lại khi có mạng."); }
       finally { syncing = false; }
     }
     quizService.getQuizById(id).then(q => { if (!stopped) setQuiz(q); }).catch(() => { if (!stopped) setError("Không tải được đề quiz."); });
@@ -99,7 +99,7 @@ export function QuizTakePage() {
       </section> : <>
         <p className="status-badge status-badge--warning">{remaining === null ? "Không giới hạn thời lượng" : `Còn lại: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}</p>
         {expired && <p role="status">Đã hết giờ. Máy chủ đang chấm các đáp án đã lưu; không nhận thêm đáp án.</p>}
-        <p role="status">{saving ? "Đang lưu…" : saved ? "Đã lưu trên máy chủ" : "Chỉ các lựa chọn được máy chủ xác nhận mới được tính điểm."}</p>
+        <p role="status">{saving ? "Đang lưu…" : saved ? "Đã lưu" : "Chỉ các lựa chọn được server xác nhận mới được tính điểm."}</p>
         <div className="quiz-question-list">{quiz.questions.map((q, i) => <section className="admin-card quiz-question-card" key={q.id}>
           <fieldset disabled={saving || busy || expired} style={{ border: 0, padding: 0, margin: 0 }}>
             <legend>Câu {i + 1}: {q.questionText}</legend>

@@ -312,6 +312,11 @@ export function AppRoutes() {
               </ProtectedRoute>
             }
           />
+          <Route path="/student/quizzes/results" element={
+            <ProtectedRoute allowedRoles={[ROLES.STUDENT]}>
+              <QuizResultsByClassPage />
+            </ProtectedRoute>
+          } />
           <Route
             path="/student/classes"
             element={

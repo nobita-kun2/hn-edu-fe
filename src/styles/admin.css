@@ -185,6 +185,63 @@
   gap: 14px;
 }
 
+.doc-preview-panel.student-profile-editor {
+  width: min(520px, calc(100% - 32px));
+}
+
+.class-editor {
+  container-type: inline-size;
+}
+
+.class-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 14px;
+}
+
+.class-editor-options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+  font-size: 14px;
+}
+
+.class-editor-options .admin-checkbox-label {
+  min-height: 44px;
+}
+
+@container (640px <= width < 1520px) {
+  .class-editor-fields {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+
+  .class-editor-fields > .admin-field {
+    grid-column: span 4;
+  }
+
+  .class-editor-fields:has(#class-opening-date) > :nth-child(n + 4) {
+    grid-column: span var(--class-detail-span, 3);
+  }
+
+  .class-editor-fields:not(:has(#class-status)) > :nth-child(n + 4) {
+    grid-column: span 6;
+  }
+}
+
+@container (width < 780px) {
+  .class-editor-fields {
+    --class-detail-span: 6;
+  }
+
+  .class-editor-options {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .admin-form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));

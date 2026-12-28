@@ -94,6 +94,11 @@ export function StudentClassMaterialsPage() {
       </div>
 
       <section className="admin-card">
+        <h2>Học liệu chung của khóa học</h2>
+        <DocumentList key={cls.courseId} courseId={cls.courseId} canManage={false} />
+      </section>
+
+      <section className="admin-card">
         <h2>Học liệu chung của lớp</h2>
         <DocumentList classId={classId} canManage={false} />
       </section>

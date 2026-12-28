@@ -51,7 +51,6 @@
 .session-copy { white-space: pre-wrap; overflow-wrap: anywhere; }
 .session-lesson { display: grid; gap: 8px; }
 .session-lesson-form { align-items: end; }
-.session-lesson-hint { flex-basis: 100%; font-size: .875rem; }
 .session-quiz-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .session-quiz-list li {
   display: flex;

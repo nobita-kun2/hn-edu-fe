@@ -1,4 +1,6 @@
 import { useLayoutEffect, useId, useRef, type ReactNode } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { smooth } from "../motion/springs";
 import "./DocumentPreviewModal.css";
 
 interface ModalProps {
@@ -7,9 +9,15 @@ interface ModalProps {
   children: ReactNode;
   dismissible?: boolean;
   className?: string;
+  slideIn?: boolean;
+  closeOnBackdrop?: boolean;
 }
 
-export function Modal({ title, onClose, children, dismissible = true, className = "" }: ModalProps) {
+export function Modal({
+  title, onClose, children, dismissible = true, className = "", slideIn = false, closeOnBackdrop = false,
+}: ModalProps) {
+  const reducedMotion = useReducedMotion();
+  const animateDrawer = slideIn && !reducedMotion;
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   useLayoutEffect(() => {
@@ -19,7 +27,12 @@ export function Modal({ title, onClose, children, dismissible = true, className 
   }, []);
 
   return (
-    <dialog ref={ref} className={`doc-preview-panel doc-preview-panel--wide ${className}`}
+    <motion.dialog ref={ref} className={`doc-preview-panel doc-preview-panel--wide ${className}`}
+      closedby={dismissible && closeOnBackdrop ? "any" : undefined}
+      initial={animateDrawer ? { x: "100%", opacity: 0 } : false}
+      animate={slideIn ? { x: "0%", opacity: 1 } : undefined}
+      transition={animateDrawer ? { ...smooth, opacity: { duration: 0.16 } } : { duration: 0 }}
+      exit={animateDrawer ? { x: "100%", opacity: 0, transition: { duration: 0.18, ease: "easeIn" } } : undefined}
       aria-labelledby={titleId} onCancel={(event) => {
         // React propagates cancel through nested dialogs; only dismiss the top one.
         event.stopPropagation();
@@ -36,6 +49,6 @@ export function Modal({ title, onClose, children, dismissible = true, className 
       </div>
       <div className="doc-preview-body doc-preview-body--content">{children}</div>
       <div className="dialog-feedback" />
-    </dialog>
+    </motion.dialog>
   );
 }
