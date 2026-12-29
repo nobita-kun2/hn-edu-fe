@@ -82,3 +82,11 @@ test("teacher track provides sliding buffers only when needed", () => {
   assert.deepEqual(circularSlots(0, 8, 1, 1), [-1, 0, 1]);
   assert.deepEqual(circularStops(8, 1), [0, 1, 2, 3, 4, 5, 6, 7]);
 });
+
+test("three testimonials advance two at a time and wrap, without changing the layout", () => {
+  const page = start => Array.from({ length: 3 }, (_, i) => circularIndex(start + i, 8) + 1);
+  assert.deepEqual([0, 2, 4, 6, 8, -2].map(page), [
+    [1, 2, 3], [3, 4, 5], [5, 6, 7], [7, 8, 1], [1, 2, 3], [7, 8, 1],
+  ]);
+  assert.deepEqual(circularSlots(0, 3, 3, 2), [0, 1, 2]);
+});
