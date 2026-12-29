@@ -57,3 +57,28 @@ test("an empty batch does not invoke the worker", async () => {
   assert.deepEqual(await mapConcurrent([], async () => { called = true; }), []);
   assert.equal(called, false);
 });
+
+const { circularIndex, circularStops, circularSlots } = await loadHelper("circularCarousel");
+
+test("eight teachers advance two at a time and wrap in both directions", () => {
+  const page = start => Array.from({ length: 4 }, (_, i) => circularIndex(start + i, 8) + 1);
+  assert.deepEqual([0, 2, 4, 6, 8].map(page), [
+    [1, 2, 3, 4], [3, 4, 5, 6], [5, 6, 7, 8], [7, 8, 1, 2], [1, 2, 3, 4],
+  ]);
+  assert.deepEqual(page(-2), [7, 8, 1, 2]);
+  assert.deepEqual(circularStops(8, 2), [0, 2, 4, 6]);
+});
+
+test("odd teacher count visits every start without duplicating visible teachers", () => {
+  assert.deepEqual(circularStops(5, 2), [0, 2, 4, 1, 3]);
+  for (const start of circularStops(5, 2)) {
+    assert.equal(new Set(Array.from({ length: 4 }, (_, i) => circularIndex(start + i, 5))).size, 4);
+  }
+});
+
+test("teacher track provides sliding buffers only when needed", () => {
+  assert.deepEqual(circularSlots(0, 4, 4, 2), [0, 1, 2, 3]);
+  assert.deepEqual(circularSlots(6, 8, 4, 2).map(i => circularIndex(i, 8) + 1), [5, 6, 7, 8, 1, 2, 3, 4]);
+  assert.deepEqual(circularSlots(0, 8, 1, 1), [-1, 0, 1]);
+  assert.deepEqual(circularStops(8, 1), [0, 1, 2, 3, 4, 5, 6, 7]);
+});

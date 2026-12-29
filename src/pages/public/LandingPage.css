@@ -310,6 +310,20 @@
   scrollbar-width:none;
 }
 .landing-page .teacher-grid::-webkit-scrollbar{display:none;}
+.landing-page .teacher-loop-viewport{
+  grid-area:track;
+  min-width:0;
+  overflow:hidden;
+  touch-action:pan-y;
+}
+.landing-page .teacher-loop-track{
+  padding-inline:0;
+  overflow:visible;
+  scroll-snap-type:none;
+}
+.landing-page .teacher-autoplay-toggle::before{display:none;}
+.landing-page .teacher-autoplay-toggle span{font-size:16px;font-weight:700;}
+
 .landing-page .teacher-card{
   flex:0 0 calc((100% - (var(--teacher-columns) - 1) * var(--teacher-gap))/var(--teacher-columns));
   min-width:0;

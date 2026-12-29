@@ -1,7 +1,7 @@
 import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { Modal } from "../../components/common/Modal";
 import { FormErrors } from "../../components/common/FormErrors";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
@@ -10,6 +10,7 @@ import { UserAvatar } from "../../components/common/UserAvatar";
 import { LandingHeader } from "./LandingHeader";
 import { courseTone } from "./courseTone";
 import { toYoutubeEmbedUrl } from "../../utils/youtube";
+import { circularIndex, circularSlots, circularStops } from "../../utils/circularCarousel";
 import { registrationRequestService } from "../../services/registrationRequestService";
 import { programService } from "../../services/programService";
 import { publicCourseService } from "../../services/publicCourseService";
@@ -33,23 +34,7 @@ function TeacherCarousel({ teachers }: { teachers: PublicTeacherResponse[] }) {
   const [selected, setSelected] = useState<PublicTeacherResponse | null>(null);
   return (
     <>
-      <LandingCarousel id="teacher" label="giáo viên" count={teachers.length}>
-        {teachers.map((teacher, index) => (
-          <li key={teacher.id} className={`teacher-card teacher-card--${TEACHER_TONES[index % TEACHER_TONES.length]}`}>
-            <article>
-              <UserAvatar avatarUrl={teacher.avatarUrl} fullName={teacher.fullName} className="teacher-photo" />
-              <div className="teacher-info">
-                <h3>{teacher.fullName}</h3>
-                {teacher.description?.trim() && <p className="teacher-description">{teacher.description}</p>}
-                <button type="button" className="teacher-profile-button"
-                  aria-label={`Xem hồ sơ ${teacher.fullName}`} onClick={() => setSelected(teacher)}>
-                  Xem hồ sơ <span aria-hidden="true">↗</span>
-                </button>
-              </div>
-            </article>
-          </li>
-        ))}
-      </LandingCarousel>
+      <LoopingTeacherCarousel teachers={teachers} onSelect={setSelected} dialogOpen={selected !== null} />
       {selected && (
         <Modal title={selected.fullName} className="teacher-profile-dialog" onClose={() => setSelected(null)}>
           {selected.introductionVideoUrl && <TeacherVideo url={selected.introductionVideoUrl} name={selected.fullName} />}
@@ -60,6 +45,177 @@ function TeacherCarousel({ teachers }: { teachers: PublicTeacherResponse[] }) {
         </Modal>
       )}
     </>
+  );
+}
+
+const TEACHER_AUTOPLAY_MS = 5000;
+const TEACHER_SLIDE_MS = 320;
+
+function LoopingTeacherCarousel({ teachers, onSelect, dialogOpen }: {
+  teachers: PublicTeacherResponse[];
+  onSelect: (teacher: PublicTeacherResponse) => void;
+  dialogOpen: boolean;
+}) {
+  const trackRef = useRef<HTMLUListElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [columns, setColumns] = useState(4);
+  const measuredColumns = useRef(0);
+  const [start, setStart] = useState(0);
+  const [direction, setDirection] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+  const count = teachers.length;
+  const hasPages = count > columns;
+  const step = Math.min(2, columns);
+  const stops = hasPages ? circularStops(count, step) : [];
+  const current = circularIndex(start, count);
+  const slots = circularSlots(start, count, columns, step);
+  const shift = hasPages ? step * (1 + direction) : 0;
+
+  // Match the CSS container-query breakpoints, without changing the layout
+  // of the testimonial carousel which also uses the teacher-grid class.
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const measure = () => {
+      const next = Number(getComputedStyle(track).getPropertyValue("--teacher-columns"));
+      if (!Number.isInteger(next) || next < 1) return;
+      if (measuredColumns.current === next) return;
+      measuredColumns.current = next;
+      setDirection(0);
+      setColumns(next);
+      const valid = circularStops(count, Math.min(2, next));
+      setStart((index) => {
+        const current = circularIndex(index, count);
+        return count <= next ? 0 : valid.includes(current) ? current : current - 1;
+      });
+    };
+    measuredColumns.current = 0;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [count]);
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(query.matches);
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  // During a move, render the previous and next cards as buffers. Once the
+  // transition ends, recycle the offscreen slots without animating the reset.
+  useEffect(() => {
+    if (!hasPages || direction === 0) return;
+    const timer = window.setTimeout(() => {
+      setStart((index) => index + direction * step);
+      setDirection(0);
+    }, reducedMotion ? 0 : TEACHER_SLIDE_MS + 20);
+    return () => window.clearTimeout(timer);
+  }, [direction, hasPages, step, reducedMotion]);
+
+  useEffect(() => {
+    if (!hasPages || reducedMotion || paused || hovered || focused || dialogOpen) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setDirection((moving) => moving || 1);
+    }, TEACHER_AUTOPLAY_MS);
+    return () => window.clearInterval(timer);
+  }, [hasPages, reducedMotion, paused, hovered, focused, dialogOpen, step, count]);
+
+  function move(next: number) {
+    if (!hasPages) return;
+    if (reducedMotion) setStart((index) => index + next * step);
+    else setDirection((moving) => moving || next);
+  }
+
+  function jump(index: number) {
+    setDirection(0);
+    setStart(index);
+  }
+
+  return (
+    <div className={`teacher-carousel${hasPages ? " teacher-carousel--paged" : ""}`}
+      role="region" aria-roledescription="băng chuyền" aria-labelledby="teacher-heading"
+      onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={(event) => { if (event.target.matches(":focus-visible")) setFocused(true); }}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
+      {hasPages && [-1, 1].map((next) => (
+        <button key={next} type="button"
+          className={`teacher-arrow teacher-arrow--${next < 0 ? "previous" : "next"}`}
+          aria-label={`Trang giáo viên ${next < 0 ? "trước" : "sau"}`}
+          aria-controls="teacher-track" onClick={() => move(next)}>
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d={next < 0 ? "M11.5 4 6.5 9l5 5" : "M6.5 4l5 5-5 5"}
+              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      ))}
+      <div className="teacher-loop-viewport"
+        onTouchStart={(event) => {
+          const touch = event.touches[0];
+          touchStart.current = { x: touch.clientX, y: touch.clientY };
+        }}
+        onTouchCancel={() => { touchStart.current = null; }}
+        onTouchEnd={(event) => {
+          const from = touchStart.current;
+          touchStart.current = null;
+          if (!from) return;
+          const touch = event.changedTouches[0];
+          const dx = touch.clientX - from.x;
+          const dy = touch.clientY - from.y;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
+        }}>
+        <ul id="teacher-track" ref={trackRef} className="teacher-grid teacher-loop-track"
+          aria-label="Danh sách giáo viên"
+          style={{
+            transform: `translateX(calc((100% + var(--teacher-gap)) * -${shift} / var(--teacher-columns)))`,
+            transition: direction !== 0 && !reducedMotion ? `transform ${TEACHER_SLIDE_MS}ms ease` : "none",
+          }}>
+          {slots.map((slot) => {
+            const index = circularIndex(slot, count);
+            const teacher = teachers[index];
+            const visible = !hasPages || (slot >= start && slot < start + columns);
+            return (
+              <li key={slot} inert={!visible} aria-hidden={!visible || undefined}
+                className={`teacher-card teacher-card--${TEACHER_TONES[index % TEACHER_TONES.length]}`}>
+                <article>
+                  <UserAvatar avatarUrl={teacher.avatarUrl} fullName={teacher.fullName} className="teacher-photo" />
+                  <div className="teacher-info">
+                    <h3>{teacher.fullName}</h3>
+                    {teacher.description?.trim() && <p className="teacher-description">{teacher.description}</p>}
+                    <button type="button" className="teacher-profile-button"
+                      aria-label={`Xem hồ sơ ${teacher.fullName}`} onClick={() => onSelect(teacher)}>
+                      Xem hồ sơ <span aria-hidden="true">↗</span>
+                    </button>
+                  </div>
+                </article>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {hasPages && (
+        <div className="teacher-dots" role="group" aria-label="Chọn trang giáo viên">
+          {stops.map((index, page) => (
+            <button key={index} type="button" aria-label={`Trang giáo viên ${page + 1}`}
+              aria-current={current === index ? "page" : undefined} aria-controls="teacher-track"
+              onClick={() => jump(index)} />
+          ))}
+          {!reducedMotion && (
+            <button type="button" className="teacher-autoplay-toggle" aria-controls="teacher-track"
+              aria-label={paused ? "Tiếp tục tự chạy giáo viên" : "Tạm dừng tự chạy giáo viên"}
+              onClick={() => setPaused((value) => !value)}>
+              <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
