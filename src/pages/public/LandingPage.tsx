@@ -1,7 +1,7 @@
 import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { Modal } from "../../components/common/Modal";
 import { FormErrors } from "../../components/common/FormErrors";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTheme } from "../../hooks/useTheme";
 import { useFieldErrors } from "../../hooks/useFieldErrors";
@@ -34,7 +34,24 @@ function TeacherCarousel({ teachers }: { teachers: PublicTeacherResponse[] }) {
   const [selected, setSelected] = useState<PublicTeacherResponse | null>(null);
   return (
     <>
-      <LoopingTeacherCarousel teachers={teachers} onSelect={setSelected} dialogOpen={selected !== null} />
+      <LandingCarousel id="teacher" label="giáo viên" count={teachers.length}
+        itemClass={(index) => `teacher-card teacher-card--${TEACHER_TONES[index % TEACHER_TONES.length]}`}
+        dialogOpen={selected !== null} renderItem={(index) => {
+          const teacher = teachers[index];
+          return (
+            <article>
+              <UserAvatar avatarUrl={teacher.avatarUrl} fullName={teacher.fullName} className="teacher-photo" />
+              <div className="teacher-info">
+                <h3>{teacher.fullName}</h3>
+                {teacher.description?.trim() && <p className="teacher-description">{teacher.description}</p>}
+                <button type="button" className="teacher-profile-button"
+                  aria-label={`Xem hồ sơ ${teacher.fullName}`} onClick={() => setSelected(teacher)}>
+                  Xem hồ sơ <span aria-hidden="true">↗</span>
+                </button>
+              </div>
+            </article>
+          );
+        }} />
       {selected && (
         <Modal title={selected.fullName} className="teacher-profile-dialog" onClose={() => setSelected(null)}>
           {selected.introductionVideoUrl && <TeacherVideo url={selected.introductionVideoUrl} name={selected.fullName} />}
@@ -48,35 +65,33 @@ function TeacherCarousel({ teachers }: { teachers: PublicTeacherResponse[] }) {
   );
 }
 
-const TEACHER_AUTOPLAY_MS = 5000;
-const TEACHER_SLIDE_MS = 320;
+const CAROUSEL_AUTOPLAY_MS = 5000;
+const CAROUSEL_SLIDE_MS = 320;
 
-function LoopingTeacherCarousel({ teachers, onSelect, dialogOpen }: {
-  teachers: PublicTeacherResponse[];
-  onSelect: (teacher: PublicTeacherResponse) => void;
-  dialogOpen: boolean;
+function LandingCarousel({ id, label, count, itemClass, renderItem, dialogOpen = false }: {
+  id: string;
+  label: string;
+  count: number;
+  itemClass: (index: number) => string;
+  renderItem: (index: number, slot: number) => ReactNode;
+  dialogOpen?: boolean;
 }) {
   const trackRef = useRef<HTMLUListElement>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const [columns, setColumns] = useState(4);
+  const [columns, setColumns] = useState(id === "teacher" ? 4 : 3);
   const measuredColumns = useRef(0);
   const [start, setStart] = useState(0);
   const [direction, setDirection] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
-  const [paused, setPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  const count = teachers.length;
   const hasPages = count > columns;
   const step = Math.min(2, columns);
-  const stops = hasPages ? circularStops(count, step) : [];
-  const current = circularIndex(start, count);
   const slots = circularSlots(start, count, columns, step);
   const shift = hasPages ? step * (1 + direction) : 0;
 
-  // Match the CSS container-query breakpoints, without changing the layout
-  // of the testimonial carousel which also uses the teacher-grid class.
+  // Match the shared CSS container-query breakpoints for both carousels.
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -114,17 +129,17 @@ function LoopingTeacherCarousel({ teachers, onSelect, dialogOpen }: {
     const timer = window.setTimeout(() => {
       setStart((index) => index + direction * step);
       setDirection(0);
-    }, reducedMotion ? 0 : TEACHER_SLIDE_MS + 20);
+    }, reducedMotion ? 0 : CAROUSEL_SLIDE_MS + 20);
     return () => window.clearTimeout(timer);
   }, [direction, hasPages, step, reducedMotion]);
 
   useEffect(() => {
-    if (!hasPages || reducedMotion || paused || hovered || focused || dialogOpen) return;
+    if (!hasPages || reducedMotion || hovered || focused || dialogOpen) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) setDirection((moving) => moving || 1);
-    }, TEACHER_AUTOPLAY_MS);
+    }, CAROUSEL_AUTOPLAY_MS);
     return () => window.clearInterval(timer);
-  }, [hasPages, reducedMotion, paused, hovered, focused, dialogOpen, step, count]);
+  }, [hasPages, reducedMotion, hovered, focused, dialogOpen, step, count]);
 
   function move(next: number) {
     if (!hasPages) return;
@@ -132,23 +147,18 @@ function LoopingTeacherCarousel({ teachers, onSelect, dialogOpen }: {
     else setDirection((moving) => moving || next);
   }
 
-  function jump(index: number) {
-    setDirection(0);
-    setStart(index);
-  }
-
   return (
     <div className={`teacher-carousel${hasPages ? " teacher-carousel--paged" : ""}`}
-      role="region" aria-roledescription="băng chuyền" aria-labelledby="teacher-heading"
+      role="region" aria-roledescription="băng chuyền" aria-labelledby={`${id}-heading`}
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}
-      onFocus={(event) => { if (event.target.matches(":focus-visible")) setFocused(true); }}
+      onFocus={(event) => setFocused(event.target.matches(":focus-visible") || !!event.target.closest(".teacher-loop-viewport"))}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
       {hasPages && [-1, 1].map((next) => (
         <button key={next} type="button"
           className={`teacher-arrow teacher-arrow--${next < 0 ? "previous" : "next"}`}
-          aria-label={`Trang giáo viên ${next < 0 ? "trước" : "sau"}`}
-          aria-controls="teacher-track" onClick={() => move(next)}>
+          aria-label={`Trang ${label} ${next < 0 ? "trước" : "sau"}`}
+          aria-controls={`${id}-track`} onClick={() => move(next)}>
           <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
             <path d={next < 0 ? "M11.5 4 6.5 9l5 5" : "M6.5 4l5 5-5 5"}
               stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -157,6 +167,7 @@ function LoopingTeacherCarousel({ teachers, onSelect, dialogOpen }: {
       ))}
       <div className="teacher-loop-viewport"
         onTouchStart={(event) => {
+          if ((event.target as Element).closest(".testimonial-popover")) return;
           const touch = event.touches[0];
           touchStart.current = { x: touch.clientX, y: touch.clientY };
         }}
@@ -170,51 +181,23 @@ function LoopingTeacherCarousel({ teachers, onSelect, dialogOpen }: {
           const dy = touch.clientY - from.y;
           if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 1 : -1);
         }}>
-        <ul id="teacher-track" ref={trackRef} className="teacher-grid teacher-loop-track"
-          aria-label="Danh sách giáo viên"
+        <ul id={`${id}-track`} ref={trackRef} className="teacher-grid teacher-loop-track"
+          aria-label={`Danh sách ${label}`}
           style={{
             transform: `translateX(calc((100% + var(--teacher-gap)) * -${shift} / var(--teacher-columns)))`,
-            transition: direction !== 0 && !reducedMotion ? `transform ${TEACHER_SLIDE_MS}ms ease` : "none",
+            transition: direction !== 0 && !reducedMotion ? `transform ${CAROUSEL_SLIDE_MS}ms ease` : "none",
           }}>
           {slots.map((slot) => {
             const index = circularIndex(slot, count);
-            const teacher = teachers[index];
             const visible = !hasPages || (slot >= start && slot < start + columns);
             return (
-              <li key={slot} inert={!visible} aria-hidden={!visible || undefined}
-                className={`teacher-card teacher-card--${TEACHER_TONES[index % TEACHER_TONES.length]}`}>
-                <article>
-                  <UserAvatar avatarUrl={teacher.avatarUrl} fullName={teacher.fullName} className="teacher-photo" />
-                  <div className="teacher-info">
-                    <h3>{teacher.fullName}</h3>
-                    {teacher.description?.trim() && <p className="teacher-description">{teacher.description}</p>}
-                    <button type="button" className="teacher-profile-button"
-                      aria-label={`Xem hồ sơ ${teacher.fullName}`} onClick={() => onSelect(teacher)}>
-                      Xem hồ sơ <span aria-hidden="true">↗</span>
-                    </button>
-                  </div>
-                </article>
+              <li key={slot} inert={!visible} aria-hidden={!visible || undefined} className={itemClass(index)}>
+                {renderItem(index, slot)}
               </li>
             );
           })}
         </ul>
       </div>
-      {hasPages && (
-        <div className="teacher-dots" role="group" aria-label="Chọn trang giáo viên">
-          {stops.map((index, page) => (
-            <button key={index} type="button" aria-label={`Trang giáo viên ${page + 1}`}
-              aria-current={current === index ? "page" : undefined} aria-controls="teacher-track"
-              onClick={() => jump(index)} />
-          ))}
-          {!reducedMotion && (
-            <button type="button" className="teacher-autoplay-toggle" aria-controls="teacher-track"
-              aria-label={paused ? "Tiếp tục tự chạy giáo viên" : "Tạm dừng tự chạy giáo viên"}
-              onClick={() => setPaused((value) => !value)}>
-              <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }
@@ -232,6 +215,10 @@ function TeacherVideo({ url, name }: { url: string; name: string }) {
 }
 
 function Testimonials({ items }: { items: Testimonial[] }) {
+  const [openSlot, setOpenSlot] = useState<number | null>(null);
+  const onOpenChange = useCallback((slot: number, open: boolean) => {
+    setOpenSlot((current) => open ? slot : current === slot ? null : current);
+  }, []);
   if (!items.length) return null;
   return (
     <section id="testimonials" aria-labelledby="testimonial-heading">
@@ -239,19 +226,21 @@ function Testimonials({ items }: { items: Testimonial[] }) {
         <div className="section-head testimonial-heading">
           <h2 id="testimonial-heading">Chia sẻ từ phụ huynh và học viên</h2>
         </div>
-        <LandingCarousel id="testimonial" label="lời chia sẻ" count={items.length}>
-          {items.map((item) => (
-            <li key={item.id} className="testimonial-slide">
-              <TestimonialCard item={item} />
-            </li>
-          ))}
-        </LandingCarousel>
+        <LandingCarousel id="testimonial" label="lời chia sẻ" count={items.length}
+          itemClass={() => "testimonial-slide"} dialogOpen={openSlot !== null}
+          renderItem={(index, slot) => (
+            <TestimonialCard key={items[index].id} item={items[index]} slot={slot} onOpenChange={onOpenChange} />
+          )} />
       </div>
     </section>
   );
 }
 
-function TestimonialCard({ item }: { item: Testimonial }) {
+function TestimonialCard({ item, slot, onOpenChange }: {
+  item: Testimonial;
+  slot: number;
+  onOpenChange: (slot: number, open: boolean) => void;
+}) {
   const panel = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const quote = useRef<HTMLQuoteElement>(null);
@@ -261,9 +250,12 @@ function TestimonialCard({ item }: { item: Testimonial }) {
   const [expanded, setExpanded] = useState(false);
   const [fallbackOpen, setFallbackOpen] = useState(false);
   const [truncated, setTruncated] = useState(false);
-  const id = `testimonial-full-${item.id}`;
+  const id = useId();
 
-  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(closeTimer.current);
+    onOpenChange(slot, false);
+  }, [onOpenChange, slot]);
   useEffect(() => {
     const preview = quote.current;
     if (!preview) return;
@@ -284,7 +276,10 @@ function TestimonialCard({ item }: { item: Testimonial }) {
     window.clearTimeout(closeTimer.current);
     const overlay = panel.current;
     if (!overlay?.showPopover) {
-      if (persist) setFallbackOpen(true);
+      if (persist) {
+        setFallbackOpen(true);
+        onOpenChange(slot, true);
+      }
       return;
     }
     if (persist) pinned.current = true;
@@ -328,6 +323,7 @@ function TestimonialCard({ item }: { item: Testimonial }) {
         onToggle={(event) => {
           const visible = event.currentTarget.matches(":popover-open");
           setExpanded(visible);
+          onOpenChange(slot, visible);
           if (!visible) pinned.current = false;
         }}>
         <p id={`${id}-author`} className="testimonial-popover-author">{item.author}</p>
@@ -335,91 +331,11 @@ function TestimonialCard({ item }: { item: Testimonial }) {
         <blockquote>{item.quote}</blockquote>
       </div>
       {fallbackOpen && (
-        <Modal title={item.author} onClose={() => setFallbackOpen(false)}>
+        <Modal title={item.author} onClose={() => { setFallbackOpen(false); onOpenChange(slot, false); }}>
           <p style={{ whiteSpace: "pre-wrap" }}>{item.quote}</p>
         </Modal>
       )}
     </article>
-  );
-}
-
-function LandingCarousel({ id, label, count, children }: {
-  id: string; label: string; count: number; children: ReactNode;
-}) {
-  const trackRef = useRef<HTMLUListElement>(null);
-  const pendingPage = useRef<number | null>(null);
-  const [stops, setStops] = useState([0]);
-  const [page, setPage] = useState(0);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-    const observer = new ResizeObserver(() => {
-      const columns = Number(getComputedStyle(track).getPropertyValue("--teacher-columns"));
-      const limit = track.scrollWidth - track.clientWidth;
-      const start = track.firstElementChild as HTMLElement | null;
-      const offsets = Array.from(track.children, (card) => (card as HTMLElement).offsetLeft - (start?.offsetLeft ?? 0));
-      const pages = offsets.filter((_, index) => index % columns === 0).map((offset) => Math.min(offset, limit));
-      const nextStops = [...new Set(pages)];
-      pendingPage.current = null;
-      setStops(nextStops);
-      setPage(nearestPage(nextStops, track.scrollLeft));
-    });
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, [count]);
-
-  function nearestPage(offsets: number[], position: number) {
-    return offsets.reduce((closest, offset, index) =>
-      Math.abs(position - offset) < Math.abs(position - offsets[closest]) ? index : closest, 0);
-  }
-
-  function goTo(index: number) {
-    if (index < 0 || index >= stops.length) return;
-    pendingPage.current = index;
-    trackRef.current?.scrollTo({ left: stops[index] });
-  }
-
-  const hasPages = stops.length > 1;
-  return (
-    <div className={`teacher-carousel${hasPages ? " teacher-carousel--paged" : ""}`}
-      role="region" aria-roledescription="băng chuyền" aria-labelledby={`${id}-heading`}>
-      {hasPages && [-1, 1].map((direction) => (
-        <button key={direction} type="button"
-          className={`teacher-arrow teacher-arrow--${direction < 0 ? "previous" : "next"}`}
-          aria-label={`Trang ${label} ${direction < 0 ? "trước" : "sau"}`}
-          aria-controls={`${id}-track`}
-          aria-disabled={direction < 0 ? page === 0 : page === stops.length - 1}
-          onClick={() => goTo((pendingPage.current ?? page) + direction)}>
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-            <path d={direction < 0 ? "M11.5 4 6.5 9l5 5" : "M6.5 4l5 5-5 5"}
-              stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      ))}
-      <ul id={`${id}-track`} className="teacher-grid" ref={trackRef} tabIndex={hasPages ? 0 : undefined}
-        aria-label={`Danh sách ${label}`}
-        onPointerDown={() => { pendingPage.current = null; }}
-        onWheel={() => { pendingPage.current = null; }}
-        onScroll={(event) => {
-          const position = event.currentTarget.scrollLeft;
-          setPage(nearestPage(stops, position));
-          if (pendingPage.current !== null && Math.abs(stops[pendingPage.current] - position) < 2) {
-            pendingPage.current = null;
-          }
-        }}>
-        {children}
-      </ul>
-      {hasPages && (
-        <div className="teacher-dots" role="group" aria-label={`Chọn trang ${label}`}>
-          {stops.map((_, index) => (
-            <button key={index} type="button" aria-label={`Trang ${label} ${index + 1}`}
-              aria-current={page === index ? "page" : undefined} aria-controls={`${id}-track`}
-              onClick={() => goTo(index)} />
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
