@@ -98,22 +98,27 @@ function Report({ classId, className }: { classId: number; className: string }) 
   const [report, setReport] = useState<ClassReport>();
   const [failed, setFailed] = useState(false);
   const [studentId, setStudentId] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     let active = true;
     quizService.getClassReport(classId).then((value) => {
-      if (active) setReport(value);
+      if (active) { setReport(value); setFailed(false); }
     }).catch(() => {
       if (active) setFailed(true);
+    }).finally(() => {
+      if (active) setRefreshing(false);
     });
     return () => { active = false; };
-  }, [classId]);
+  }, [classId, refresh]);
 
   const requested = params.get("quizId");
+  const hasReport = report !== undefined;
   useEffect(() => {
-    if (report && requested) document.getElementById("quiz-results")?.scrollIntoView();
-  }, [report, requested]);
+    if (hasReport && requested) document.getElementById("quiz-results")?.scrollIntoView();
+  }, [hasReport, requested]);
 
-  if (failed) return <p role="alert">Không tải được kết quả lớp. Vui lòng tải lại trang.</p>;
+  if (failed && !report) return <p role="alert">Không tải được kết quả lớp. Vui lòng tải lại trang.</p>;
   if (!report) return <LoadingIndicator />;
   if (user?.role === "STUDENT") return <PersonalReport report={report} />;
   const { students, quizzes } = report;
@@ -203,7 +208,14 @@ function Report({ classId, className }: { classId: number; className: string }) 
         <AnimatedTabs label="Chi tiết kết quả quiz" tabs={[
           { title: "Bài nộp (" + submissions.length + ")", content: (
           <section className="admin-card">
-            <h2>Bài nộp ({submissions.length})</h2>
+            <div className="report-toolbar">
+              <h2>Bài nộp ({submissions.length})</h2>
+              <button type="button" className="admin-btn admin-btn--neutral" disabled={refreshing}
+                onClick={() => { setRefreshing(true); setFailed(false); setRefresh(value => value + 1); }}>
+                {refreshing ? "Đang làm mới…" : "Làm mới"}
+              </button>
+            </div>
+            {failed && <p className="form-error" role="alert">Không làm mới được bài nộp. Dữ liệu cũ vẫn được hiển thị.</p>}
             {submissions.length === 0 ? (
               <p className="admin-hint">Chưa có học viên nào nộp bài.</p>
             ) : (

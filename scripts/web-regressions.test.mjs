@@ -153,3 +153,21 @@ test("pagehide synchronously records reload once even with a pending blur", () =
   assert.deepEqual(f.events, ["PAGE_LEFT"]);
   stop();
 });
+
+const { isInspectShortcut } = await loadHelper("quizIntegrity");
+const key = (value, modifiers = {}) => ({ key: value, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, ...modifiers });
+test("common inspect and view-source shortcuts are recognized across platforms", () => {
+  assert.ok(isInspectShortcut(key("F12")));
+  for (const k of ["I", "J", "C", "K", "E"]) {
+    assert.ok(isInspectShortcut(key(k, { ctrlKey: true, shiftKey: true })));
+    assert.ok(isInspectShortcut(key(k, { metaKey: true, altKey: true })));
+  }
+  assert.ok(isInspectShortcut(key("u", { ctrlKey: true })));
+  assert.ok(isInspectShortcut(key("u", { metaKey: true, altKey: true })));
+});
+test("inspect shortcut guard leaves normal navigation and copy/paste keys alone", () => {
+  for (const k of ["Tab", "ArrowDown", "Enter", "Escape", "F5", "i", "u"]) assert.equal(isInspectShortcut(key(k)), false);
+  assert.equal(isInspectShortcut(key("c", { ctrlKey: true })), false);
+  assert.equal(isInspectShortcut(key("v", { ctrlKey: true })), false);
+  assert.equal(isInspectShortcut(key("c", { metaKey: true })), false);
+});
