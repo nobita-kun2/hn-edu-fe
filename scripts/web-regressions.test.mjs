@@ -171,3 +171,24 @@ test("inspect shortcut guard leaves normal navigation and copy/paste keys alone"
   assert.equal(isInspectShortcut(key("v", { ctrlKey: true })), false);
   assert.equal(isInspectShortcut(key("c", { metaKey: true })), false);
 });
+
+test("returning to visible tab re-arms departure even when the browser omits focus", () => {
+  const f = integrityFixture(); const stop = f.start();
+  f.doc.hidden = true; f.doc.focused = false;
+  f.dispatch(f.doc, "visibilitychange"); f.flush();
+  f.doc.hidden = false; // Mobile/background browser may report no focus yet.
+  f.dispatch(f.doc, "visibilitychange");
+  f.doc.hidden = true; f.dispatch(f.doc, "visibilitychange"); f.flush();
+  assert.deepEqual(f.events, ["PAGE_LEFT", "PAGE_LEFT"]);
+  stop();
+});
+
+test("entering fullscreen again re-arms exit monitoring even without a focus event", () => {
+  const f = integrityFixture(); f.doc.fullscreenElement = {}; const stop = f.start();
+  f.doc.focused = false; f.doc.fullscreenElement = null;
+  f.dispatch(f.doc, "fullscreenchange"); f.flush();
+  f.doc.fullscreenElement = {}; f.dispatch(f.doc, "fullscreenchange");
+  f.doc.fullscreenElement = null; f.dispatch(f.doc, "fullscreenchange"); f.flush();
+  assert.deepEqual(f.events, ["FULLSCREEN_EXIT", "FULLSCREEN_EXIT"]);
+  stop();
+});
