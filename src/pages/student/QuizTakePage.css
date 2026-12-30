@@ -1,0 +1,22 @@
+.quiz-take-page:fullscreen {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  overflow: auto;
+  padding: 16px;
+}
+
+.quiz-integrity-warning {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 12px;
+  border-inline-start: 3px solid var(--color-warning);
+}
+
+.quiz-integrity-warning p {
+  margin: 0;
+}
+
+.quiz-integrity-warning button {
+  margin-top: 8px;
+}

@@ -9,6 +9,7 @@ import { BrandMark } from "../common/BrandMark";
 import { NotificationBell } from "../common/NotificationBell";
 import { UserAvatar } from "../common/UserAvatar";
 import { profileService } from "../../services/profileService";
+import { flushStudentIntegrity } from "../../services/quizIntegrityService";
 import { ROLES } from "../../utils/constants";
 import type { UserRole } from "../../types/user.types";
 import "./MainLayout.css";
@@ -222,6 +223,16 @@ const subscribeMobile = (listener: () => void) => {
 export function MainLayout() {
   const { user, logout, updateUser } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const studentId = user?.role === ROLES.STUDENT ? user.id : null;
+  useEffect(() => {
+    if (studentId === null) return;
+    const sync = () => flushStudentIntegrity(studentId);
+    sync();
+    const timer = window.setInterval(sync, 5000);
+    window.addEventListener("online", sync);
+    window.addEventListener("focus", sync);
+    return () => { window.clearInterval(timer); window.removeEventListener("online", sync); window.removeEventListener("focus", sync); };
+  }, [studentId]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const isMobile = useSyncExternalStore(subscribeMobile, () => mobileQuery.matches);
 

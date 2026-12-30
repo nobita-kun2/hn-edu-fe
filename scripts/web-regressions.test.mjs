@@ -90,3 +90,66 @@ test("three testimonials advance two at a time and wrap, without changing the la
   ]);
   assert.deepEqual(circularSlots(0, 3, 3, 2), [0, 1, 2]);
 });
+
+const { monitorQuizIntegrity } = await loadHelper("quizIntegrity");
+function integrityFixture() {
+  const doc = Object.assign(new EventTarget(), { hidden: false, fullscreenElement: null, focused: true, hasFocus() { return this.focused; } });
+  const win = new EventTarget();
+  let sequence = 0;
+  const timers = new Map();
+  win.setTimeout = fn => { timers.set(++sequence, fn); return sequence; };
+  win.clearTimeout = id => timers.delete(id);
+  const events = [];
+  const dispatch = (target, event) => target.dispatchEvent(new Event(event));
+  const flush = () => { for (const [id, fn] of timers) { timers.delete(id); fn(); } };
+  return { doc, win, events, dispatch, flush, start: () => monitorQuizIntegrity(type => events.push(type), doc, win) };
+}
+
+test("tab switch coalesces blur, fullscreen exit and visibility signals", () => {
+  const f = integrityFixture();
+  f.doc.fullscreenElement = {};
+  const stop = f.start();
+  f.doc.focused = false;
+  f.dispatch(f.win, "blur");
+  f.doc.fullscreenElement = null;
+  f.dispatch(f.doc, "fullscreenchange");
+  f.doc.hidden = true;
+  f.dispatch(f.doc, "visibilitychange");
+  f.flush();
+  assert.deepEqual(f.events, ["PAGE_LEFT"]);
+  f.dispatch(f.win, "blur");
+  f.flush();
+  assert.equal(f.events.length, 1);
+  f.doc.hidden = false; f.doc.focused = true;
+  f.dispatch(f.doc, "visibilitychange"); f.dispatch(f.win, "focus");
+  f.doc.focused = false; f.dispatch(f.win, "blur"); f.flush();
+  assert.deepEqual(f.events, ["PAGE_LEFT", "PAGE_LEFT"]);
+  stop();
+});
+
+test("quick return before debounce does not hide the next departure", () => {
+  const f = integrityFixture(); const stop = f.start();
+  f.doc.focused = false; f.dispatch(f.win, "blur");
+  f.doc.focused = true; f.dispatch(f.win, "focus"); f.flush();
+  f.doc.focused = false; f.dispatch(f.win, "blur"); f.flush();
+  assert.deepEqual(f.events, ["PAGE_LEFT", "PAGE_LEFT"]);
+  stop();
+});
+
+test("fullscreen exit alone shows a warning; cleanup prevents later signals", () => {
+  const f = integrityFixture(); const stop = f.start();
+  f.doc.fullscreenElement = {}; f.dispatch(f.doc, "fullscreenchange");
+  f.doc.fullscreenElement = null; f.dispatch(f.doc, "fullscreenchange"); f.flush();
+  assert.deepEqual(f.events, ["FULLSCREEN_EXIT"]);
+  f.dispatch(f.win, "blur"); stop(); f.flush();
+  f.dispatch(f.win, "pagehide");
+  assert.deepEqual(f.events, ["FULLSCREEN_EXIT"]);
+});
+
+test("pagehide synchronously records reload once even with a pending blur", () => {
+  const f = integrityFixture(); const stop = f.start();
+  f.dispatch(f.win, "blur"); f.dispatch(f.win, "pagehide"); f.flush();
+  f.dispatch(f.win, "pagehide");
+  assert.deepEqual(f.events, ["PAGE_LEFT"]);
+  stop();
+});

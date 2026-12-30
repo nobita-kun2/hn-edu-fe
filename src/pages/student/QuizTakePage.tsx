@@ -5,6 +5,9 @@ import { quizService } from "../../services/quizService";
 import { quizAttemptService, type Attempt } from "../../services/quizAttemptService";
 import type { Quiz } from "../../types/quiz.types";
 import { BackButton } from "../../components/common/BackButton";
+import { useQuizIntegrity } from "../../hooks/useQuizIntegrity";
+import { integrityLabels } from "../../utils/quizIntegrity";
+import "./QuizTakePage.css";
 
 export function QuizTakePage() {
   const id = Number(useParams().quizId);
@@ -16,6 +19,8 @@ export function QuizTakePage() {
   const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const fullscreenRoot = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
   const gate = useRef(false);
   const version = useRef(0);
   const clock = useRef<{ deadline: number; received: number } | null>(null);
@@ -59,12 +64,21 @@ export function QuizTakePage() {
     return () => { stopped = true; clearInterval(poll); clearInterval(tick); window.removeEventListener("online", sync); window.removeEventListener("focus", sync); };
   }, [id, navigate]);
 
+  useEffect(() => {
+    const syncFullscreen = () => setFullscreen(document.fullscreenElement === fullscreenRoot.current);
+    document.addEventListener("fullscreenchange", syncFullscreen);
+    return () => document.removeEventListener("fullscreenchange", syncFullscreen);
+  }, []);
+
   async function start() {
     if (gate.current) return;
     gate.current = true; setBusy(true);
     version.current++;
     try { accept(await quizAttemptService.start(id)); setError(""); }
-    catch { setError("Không bắt đầu được bài làm. Kiểm tra kết nối hoặc hạn nộp."); }
+    catch {
+      if (document.fullscreenElement === fullscreenRoot.current) void document.exitFullscreen().catch(() => {});
+      setError("Không bắt đầu được bài làm. Kiểm tra kết nối hoặc hạn nộp.");
+    }
     finally { gate.current = false; setBusy(false); }
   }
   async function choose(questionId: number, choiceId: number) {
@@ -87,7 +101,13 @@ export function QuizTakePage() {
     finally { gate.current = false; setBusy(false); }
   }
   const expired = remaining !== null && remaining <= 0;
-  return <div className="admin-page">
+  const integrity = useQuizIntegrity(id, attempt?.id ?? null, attempt?.status === "IN_PROGRESS" && !expired);
+  const fullscreenSupported = document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === "function";
+  async function enterFullscreen() {
+    try { if (fullscreenSupported && !document.fullscreenElement) await fullscreenRoot.current?.requestFullscreen(); }
+    catch { /* Unsupported or denied: the learner can continue without penalty. */ }
+  }
+  return <div className="admin-page quiz-take-page" ref={fullscreenRoot}>
     <BackButton /><h1>{quiz?.title ?? "Làm bài quiz"}</h1>
     {error && <p className="form-error" role="alert">{error}</p>}
     {!quiz || !attempt ? <Skeleton label="Đang tải bài làm…" shape="compact" />
@@ -95,12 +115,18 @@ export function QuizTakePage() {
         <h2>Sẵn sàng làm bài?</h2>
         <p>Thời lượng: {quiz.timeLimitMinutes ? `${quiz.timeLimitMinutes} phút` : "Không giới hạn"}. Thời gian bắt đầu tính khi bấm nút bên dưới. Hạn nộp của quiz có thể kết thúc bài sớm hơn.</p>
         <p>Đáp án được lưu trên máy chủ. Đóng trang hoặc tải lại không dừng đồng hồ.</p>
-        <button type="button" className="admin-btn admin-btn--primary" disabled={busy} onClick={() => void start()}>{busy ? "Đang bắt đầu…" : "Bắt đầu làm bài"}</button>
+        <p>Trong khi làm bài, hạn chế chuyển tab, rời màn hình, thoát toàn màn hình hoặc sao chép/dán nội dung đề. Các hành vi này có thể được ghi nhận để cảnh báo, không tự động nộp bài hay trừ điểm.</p>
+        <button type="button" className="admin-btn admin-btn--primary" disabled={busy} onClick={() => { void enterFullscreen(); void start(); }}>{busy ? "Đang bắt đầu…" : "Bắt đầu làm bài"}</button>
       </section> : <>
         <p className="status-badge status-badge--warning">{remaining === null ? "Không giới hạn thời lượng" : `Còn lại: ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}</p>
         {expired && <p role="status">Đã hết giờ. Máy chủ đang chấm các đáp án đã lưu; không nhận thêm đáp án.</p>}
         <p role="status">{saving ? "Đang lưu…" : saved ? "Đã lưu" : "Chỉ các lựa chọn được server xác nhận mới được tính điểm."}</p>
-        <div className="quiz-question-list">{quiz.questions.map((q, i) => <section className="admin-card quiz-question-card" key={q.id}>
+        {!expired && <section className="admin-card quiz-integrity-warning" aria-label="Cảnh báo làm bài">
+          <p role="status" aria-live="polite">{integrity.count ? `Cảnh báo: ${integrity.last ? integrityLabels[integrity.last] : "Hành vi cần chú ý"}. Đã ghi nhận ${integrity.count} lần trên phiên trình duyệt này. Bạn vẫn có thể làm bài.` : "Hãy giữ màn hình làm bài và không sao chép/dán nội dung đề."}</p>
+          {integrity.limitReached ? <p className="admin-hint">Đã đạt giới hạn ghi nhật ký của lượt thi.</p> : integrity.pending > 0 && <p className="admin-hint">{integrity.pending} cảnh báo đang chờ đồng bộ máy chủ.</p>}
+          {fullscreenSupported && !fullscreen && <button type="button" className="admin-btn" onClick={() => void enterFullscreen()}>Vào toàn màn hình</button>}
+        </section>}
+        <div className="quiz-question-list" onCopy={() => integrity.report("COPY_ATTEMPT")} onPaste={() => integrity.report("PASTE_ATTEMPT")}>{quiz.questions.map((q, i) => <section className="admin-card quiz-question-card" key={q.id}>
           <fieldset disabled={saving || busy || expired} style={{ border: 0, padding: 0, margin: 0 }}>
             <legend>Câu {i + 1}: {q.questionText}</legend>
             <div className="quiz-choice-list">{q.choices.map(c => <label className="quiz-choice-row" key={c.id}>
