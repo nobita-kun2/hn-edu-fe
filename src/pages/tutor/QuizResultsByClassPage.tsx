@@ -1,4 +1,5 @@
 import { AnimatedTabs } from "../../components/motion/Controls";
+import { QuizIntegrityPanel } from "./QuizIntegrityPanel";
 import { AttendanceHistory, ExportReport } from "./ReportTools";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -233,6 +234,7 @@ function Report({ classId, className }: { classId: number; className: string }) 
             )}
           </section>
           ) },
+          { title: "Giám sát bài thi", content: <QuizIntegrityPanel key={`${classId}:${selectedQuizId}`} classId={classId} quizId={selectedQuizId} /> },
           { title: "Thống kê câu hỏi", content: (
           <section className="admin-card">
             <h2>Thống kê theo câu hỏi</h2>
