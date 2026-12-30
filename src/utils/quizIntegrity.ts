@@ -37,13 +37,18 @@ export function monitorQuizIntegrity(report: (type: IntegrityEventType, occurred
   }
   function visibility() {
     if (doc.hidden) { departure("PAGE_LEFT"); flushPending(); }
-    else if (doc.hasFocus()) away = false;
+    // A visible tab can still report hasFocus() == false (e.g. mobile or
+    // browser chrome focus). Visibility return itself ends the departure.
+    else away = false;
   }
   function blur() { departure("PAGE_LEFT"); }
   function focus() { if (!doc.hidden) away = false; }
   function fullscreen() {
     const current = Boolean(doc.fullscreenElement);
     if (hadFullscreen && !current) departure("FULLSCREEN_EXIT");
+    // Entering fullscreen is a new in-exam interaction even on browsers
+    // which do not send a separate window focus event.
+    if (!hadFullscreen && current && !doc.hidden) away = false;
     hadFullscreen = current;
   }
   function pagehide() {
