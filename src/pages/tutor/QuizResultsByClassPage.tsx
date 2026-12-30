@@ -1,4 +1,5 @@
 import { AnimatedTabs } from "../../components/motion/Controls";
+import { Skeleton } from "../../components/motion/SkeletonHandoff";
 import { QuizIntegrityPanel } from "./QuizIntegrityPanel";
 import { AttendanceHistory, ExportReport } from "./ReportTools";
 import { useEffect, useState } from "react";
@@ -216,34 +217,36 @@ function Report({ classId, className }: { classId: number; className: string }) 
               </button>
             </div>
             {failed && <p className="form-error" role="alert">Không làm mới được bài nộp. Dữ liệu cũ vẫn được hiển thị.</p>}
-            {submissions.length === 0 ? (
-              <p className="admin-hint">Chưa có học viên nào nộp bài.</p>
-            ) : (
-              <div className="admin-table-wrap">
-                <DataTable className="admin-table" caption={<>Bài nộp ({submissions.length})</>}>
-                  <thead>
-                    <tr>
-                      <th scope="col">Học viên</th>
-                      <th scope="col">Điểm</th>
-                      <th scope="col">Số câu đúng</th>
-                      <th scope="col">Nộp lúc</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {submissions.map((s) => (
-                      <tr key={s.id}>
-                        <td className="admin-table-cell--key">{names.get(s.studentUserId)}</td>
-                        <td className="num">{s.score}</td>
-                        <td className="num">
-                          {s.totalCorrect}/{s.totalQuestions}
-                        </td>
-                        <td>{formatDateTime(s.submittedAt)}</td>
+            <div aria-busy={refreshing}>
+              {refreshing ? <Skeleton shape="table" label="Đang làm mới bài nộp…" /> : submissions.length === 0 ? (
+                <p className="admin-hint">Chưa có học viên nào nộp bài.</p>
+              ) : (
+                <div className="admin-table-wrap">
+                  <DataTable className="admin-table" caption={<>Bài nộp ({submissions.length})</>}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Học viên</th>
+                        <th scope="col">Điểm</th>
+                        <th scope="col">Số câu đúng</th>
+                        <th scope="col">Nộp lúc</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </DataTable>
-              </div>
-            )}
+                    </thead>
+                    <tbody>
+                      {submissions.map((s) => (
+                        <tr key={s.id}>
+                          <td className="admin-table-cell--key">{names.get(s.studentUserId)}</td>
+                          <td className="num">{s.score}</td>
+                          <td className="num">
+                            {s.totalCorrect}/{s.totalQuestions}
+                          </td>
+                          <td>{formatDateTime(s.submittedAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </DataTable>
+                </div>
+              )}
+            </div>
           </section>
           ) },
           { title: "Giám sát bài thi", content: <QuizIntegrityPanel key={`${classId}:${selectedQuizId}`} classId={classId} quizId={selectedQuizId} /> },
