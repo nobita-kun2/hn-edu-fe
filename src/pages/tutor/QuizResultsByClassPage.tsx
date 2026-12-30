@@ -12,7 +12,8 @@ import { SearchableSelect } from "../../components/common/SearchableSelect";
 import { classService } from "../../services/classService";
 import { quizService, type ClassReport } from "../../services/quizService";
 import type { ClassEntity } from "../../types/class.types";
-import { formatDateTime } from "../../utils/format";
+import { DatePicker } from "../../components/common/DatePicker";
+import { formatDateTime, toIsoDate } from "../../utils/format";
 import "./ClassReport.css";
 
 function percent(count: number, total: number) {
@@ -26,14 +27,27 @@ function scores(rows: ClassReport["submissions"]) {
   return `${mean.toFixed(2)} (${Math.min(...values)}–${Math.max(...values)})`;
 }
 
+const statusLabels = { ACTIVE: "Đang hoạt động", UPCOMING: "Chuẩn bị khai giảng", CLOSED: "Đã đóng" };
+
+function createdTime(c: ClassEntity) {
+  if (!c.createdAt) return "";
+  const [date, time] = formatDateTime(c.createdAt).split(" ");
+  return `${toIsoDate(date)}T${time}`;
+}
+
 export function QuizResultsByClassPage() {
+  const { user } = useAuth();
   const [classes, setClasses] = useState<ClassEntity[]>();
   const [failed, setFailed] = useState(false);
   const [params, setParams] = useSearchParams();
   useEffect(() => {
     let active = true;
     classService.getMyClasses().then((list) => {
-      if (active) setClasses(list);
+      if (active) {
+        setClasses([...list].sort((a, b) =>
+          createdTime(b).localeCompare(createdTime(a)) || b.id - a.id
+        ));
+      }
     }).catch(() => {
       if (active) setFailed(true);
     });
@@ -42,17 +56,79 @@ export function QuizResultsByClassPage() {
 
   if (failed) return <p role="alert">Không tải được danh sách lớp. Vui lòng tải lại trang.</p>;
   if (!classes) return <LoadingIndicator />;
-  const classId = params.get("classId") ?? String(classes[0]?.id ?? "");
-  const selected = classes.find((item) => String(item.id) === classId);
+  const showTeacher = user?.role !== "TEACHER";
+  const teacher = showTeacher ? params.get("teacher") || "" : "";
+  const status = params.get("status") || "";
+  const teachers = new Map(classes.map(c => [String(c.teacherId), c.teacherName || "Giáo viên"]));
+  const from = params.get("from") || "";
+  const to = params.get("to") || "";
+  const matches = (c: ClassEntity, t: string, s: string, start = from, end = to) => {
+    if ((t && String(c.teacherId) !== t) || (s && c.status !== s)) return false;
+    if (!start && !end) return true;
+    if (!c.createdAt) return false;
+    const date = createdTime(c).slice(0, 10);
+    return (!start || date >= start) && (!end || date <= end);
+  };
+  const filtered = classes.filter(c => matches(c, teacher, status));
+  const selected = filtered.find(c => String(c.id) === params.get("classId"))
+    ?? (params.has("classId") ? undefined : filtered[0]);
+  function filter(t: string, s: string, start = from, end = to) {
+    const next = new URLSearchParams();
+    if (t) next.set("teacher", t);
+    if (s) next.set("status", s);
+    if (start) next.set("from", start);
+    if (end) next.set("to", end);
+    if (selected && matches(selected, t, s, start, end)) {
+      next.set("classId", String(selected.id));
+      if (params.get("quizId")) next.set("quizId", params.get("quizId")!);
+    }
+    setParams(next);
+  }
   return (
     <div className="admin-page">
       <h1>Tổng kết lớp</h1>
-      <section className="admin-card admin-field">
-        <label htmlFor="results-class">Lớp học</label>
-        <SearchableSelect id="results-class" value={selected ? classId : ""}
-          onChange={(value) => setParams({ classId: value })}
-          options={classes.map((item) => ({ value: String(item.id), label: item.name }))}
-          placeholder={classes.length ? "Chọn lớp" : "Bạn chưa có lớp học nào"} />
+      <section className="admin-card report-filters" aria-label="Lọc lớp học">
+        {showTeacher && <div className="admin-field">
+          <label htmlFor="results-teacher">Giáo viên</label>
+          <SearchableSelect id="results-teacher" value={teacher} ignoreAccents
+            onChange={value => filter(value, status)} placeholder="Tất cả giáo viên"
+            options={Array.from(teachers, ([value, label]) => ({ value, label }))} />
+        </div>}
+        <div className="admin-field">
+          <label htmlFor="results-status">Trạng thái lớp</label>
+          <SearchableSelect id="results-status" value={status}
+            onChange={value => filter(teacher, value)} placeholder="Tất cả trạng thái"
+            options={Object.entries(statusLabels).map(([value, label]) => ({ value, label }))} />
+        </div>
+        <div className="admin-field">
+          <label htmlFor="results-from">Ngày tạo từ</label>
+          <DatePicker id="results-from" value={from}
+            onChange={value => filter(teacher, status, value, to && value > to ? "" : to)} />
+        </div>
+        <div className="admin-field">
+          <label htmlFor="results-to">Ngày tạo đến</label>
+          <DatePicker id="results-to" value={to} min={from}
+            onChange={value => filter(teacher, status, from, value)} />
+        </div>
+        <div className="admin-field report-class-field">
+          <label htmlFor="results-class">Lớp học ({filtered.length})</label>
+          <SearchableSelect id="results-class" value={String(selected?.id ?? "")}
+            ignoreAccents allowClear={false} disabled={!filtered.length}
+            onChange={value => {
+              const next = new URLSearchParams(params);
+              next.set("classId", value);
+              next.delete("quizId");
+              setParams(next);
+            }}
+            options={filtered.map(c => ({
+              value: String(c.id),
+              label: [c.name, statusLabels[c.status], c.createdAt && formatDateTime(c.createdAt).slice(0, 10),
+                showTeacher && c.teacherName].filter(Boolean).join(" · "),
+            }))}
+            placeholder={!classes.length ? "Bạn chưa có lớp học nào" : filtered.length ? "Chọn lớp" : "Không có lớp phù hợp"} />
+        </div>
+        <button type="button" className="admin-btn admin-btn--neutral" disabled={!teacher && !status && !from && !to}
+          onClick={() => filter("", "", "", "")}>Xoá bộ lọc</button>
       </section>
       {selected && <Report key={selected.id} classId={selected.id} className={selected.name} />}
     </div>
@@ -199,7 +275,7 @@ function Report({ classId, className }: { classId: number; className: string }) 
       <section id="quiz-results" className="admin-card admin-field">
         <label htmlFor="results-quiz">Kết quả từng quiz</label>
         <SearchableSelect id="results-quiz" value={String(selectedQuizId ?? "")}
-          onChange={(quizId) => setParams({ classId: String(classId), quizId })}
+          onChange={(quizId) => setParams({ ...Object.fromEntries(params), classId: String(classId), quizId })}
           options={quizzes.map((quiz) => ({
             value: String(quiz.id), label: quiz.shared ? `${quiz.title} (Khoá học)` : quiz.title,
           }))}

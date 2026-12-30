@@ -16,6 +16,9 @@ export interface QuizQuestion {
 
 export interface Quiz {
   id: number;
+  scheduleId?: number | null;
+  lessonNumber?: number | null;
+  sessionDate?: string | null;
   classId?: number;
   courseId?: number;
   title: string;

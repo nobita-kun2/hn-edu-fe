@@ -73,6 +73,75 @@
   border-radius: var(--radius-md) 0 0 var(--radius-md);
 }
 .session-quiz-drawer .doc-preview-body { min-height: 0; overflow: auto; }
+.session-quiz-drawer .admin-form {
+  height: 100%;
+  gap: 12px;
+}
+.session-quiz-drawer .admin-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.session-quiz-drawer .quiz-question-list {
+  flex: 1 0 120px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  scroll-padding: 10px;
+}
+.session-quiz-drawer .quiz-question-list > * { flex-shrink: 0; }
+.session-quiz-drawer .quiz-question-list {
+  --scroll-thumb: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+@supports selector(::-webkit-scrollbar) {
+  .session-quiz-drawer .quiz-question-list {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  .session-quiz-drawer .quiz-question-list::-webkit-scrollbar {
+    width: 12px;
+    background: transparent;
+  }
+  .session-quiz-drawer .quiz-question-list::-webkit-scrollbar-button {
+    display: none;
+    height: 0;
+  }
+  .session-quiz-drawer .quiz-question-list::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--scroll-thumb) padding-box;
+    min-height: 36px;
+  }
+  .session-quiz-drawer .quiz-question-list::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-primary);
+  }
+}
+.session-quiz-drawer .admin-form-actions {
+  position: sticky;
+  bottom: 0;
+  justify-content: flex-end;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.session-quiz-drawer .admin-form-actions button { min-width: 80px; }
+@media (max-height: 620px) {
+  .session-quiz-drawer .admin-form { gap: 6px; }
+  .session-quiz-drawer .admin-form-grid {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 3px;
+  }
+  .session-quiz-drawer .admin-form-actions { padding-top: 5px; }
+}
+.session-quiz-drawer :is(.form-error-summary, .form-error) {
+  flex: none;
+  max-height: 12dvh;
+  overflow: auto;
+}
 @media (max-width: 980px) {
   .session-layout { grid-template-columns: minmax(0, 1fr); }
 }

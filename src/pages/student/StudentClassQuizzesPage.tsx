@@ -8,7 +8,7 @@ import { classService } from "../../services/classService";
 import { quizService } from "../../services/quizService";
 import type { ClassEntity } from "../../types/class.types";
 import type { Quiz, QuizSkillType } from "../../types/quiz.types";
-import { formatDateTime } from "../../utils/format";
+import { formatDate, formatDateTime, toIsoDate } from "../../utils/format";
 
 const SKILL_LABEL: Record<QuizSkillType, string> = {
   GRAMMAR: "Ngữ pháp",
@@ -81,17 +81,34 @@ export function StudentClassQuizzesPage() {
         </div>
       </div>
 
+      <QuizTable course quizzes={quizzes.filter(q => q.courseId != null)} />
+      <QuizTable quizzes={quizzes.filter(q => q.courseId == null).sort((a, b) =>
+        Number(a.scheduleId == null) - Number(b.scheduleId == null)
+        || (a.lessonNumber ?? Infinity) - (b.lessonNumber ?? Infinity)
+        || sessionDay(a).localeCompare(sessionDay(b))
+      )} />
+    </div>
+  );
+}
+
+function sessionDay(quiz: Quiz) {
+  return quiz.sessionDate ? toIsoDate(formatDate(quiz.sessionDate)) : "";
+}
+
+function QuizTable({ quizzes, course = false }: { quizzes: Quiz[]; course?: boolean }) {
+  const title = course ? "Quiz cuối môn" : "Quiz theo buổi học";
+  return (
       <section className="admin-card">
-        <h2>Danh sách quiz ({quizzes.length})</h2>
+        <h2>{title} ({quizzes.length})</h2>
         {quizzes.length === 0 ? (
-          <p className="admin-hint">Lớp này chưa có quiz nào.</p>
+          <p className="admin-hint">{course ? "Khoá học chưa có quiz cuối môn." : "Lớp chưa có quiz theo buổi học."}</p>
         ) : (
           <div className="admin-table-wrap">
-            <DataTable className="admin-table" caption={<>Danh sách quiz ({quizzes.length})</>}>
+            <DataTable className="admin-table" caption={title}>
               <thead>
                 <tr>
                   <th scope="col">Tiêu đề</th>
-                  <th scope="col">Phạm vi</th>
+                  {!course && <th scope="col">Buổi học</th>}
                   <th scope="col">Kỹ năng</th>
                   <th scope="col">Hạn nộp</th>
                   <th scope="col">Thời gian làm bài</th>
@@ -104,17 +121,18 @@ export function StudentClassQuizzesPage() {
                 {quizzes.map((quiz) => (
                   <tr key={quiz.id}>
                     <td className="admin-table-cell--key">{quiz.title}</td>
-                    <td>
-                      <span className={`status-badge ${quiz.courseId ? "status-badge--info" : "status-badge--success"}`}>
-                        {quiz.courseId ? "Khoá học" : "Lớp học"}
-                      </span>
-                    </td>
+                    {!course && <td>
+                      {quiz.scheduleId == null ? "Chung cả lớp" : [
+                        quiz.lessonNumber != null && `Buổi ${quiz.lessonNumber}`,
+                        quiz.sessionDate && formatDate(quiz.sessionDate),
+                      ].filter(Boolean).join(" · ") || "Chưa rõ buổi"}
+                    </td>}
                     <td className="admin-table-cell--key">{SKILL_LABEL[quiz.skillType]}</td>
                     <td>{quiz.dueDate ? formatDateTime(quiz.dueDate) : "—"}</td>
                     <td className="num">
                       {quiz.timeLimitMinutes ? `${quiz.timeLimitMinutes} phút` : "Không giới hạn"}
                     </td>
-                    <td className="num">{quiz.submitted ? quiz.score : 0}/100</td>
+                    <td className="num">{quiz.submitted && quiz.score != null ? `${quiz.score}/100` : "—"}</td>
                     <td>
                       <span className={`status-badge ${quiz.submitted ? "status-badge--success" : "status-badge--warning"}`}>
                         {quiz.submitted ? "Đã làm" : "Chưa làm"}
@@ -139,6 +157,5 @@ export function StudentClassQuizzesPage() {
           </div>
         )}
       </section>
-    </div>
   );
 }

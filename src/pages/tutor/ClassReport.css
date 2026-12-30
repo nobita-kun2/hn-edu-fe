@@ -99,3 +99,20 @@
     min-height: 40px;
   }
 }
+
+.report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 14px;
+}
+.report-filters > .admin-field {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.report-filters > .report-class-field {
+  flex: 1 1 calc(100% - 130px);
+}
+.report-filters > .admin-btn {
+  min-height: 44px;
+}

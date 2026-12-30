@@ -17,6 +17,8 @@ import type { ClassEntity } from "../../types/class.types";
 import type { Course } from "../../types/course.types";
 import type { Quiz, QuizPayload, QuizSkillType } from "../../types/quiz.types";
 import { formatDateTime, toIsoDateTime } from "../../utils/format";
+import { QuizQuickImport } from "../../components/quiz/QuizQuickImport";
+import { appendQuestions, type QuestionDraft } from "../../utils/quizImportParser";
 
 const SKILL_LABEL: Record<QuizSkillType, string> = {
   GRAMMAR: "Ngữ pháp",
@@ -25,17 +27,6 @@ const SKILL_LABEL: Record<QuizSkillType, string> = {
 };
 
 type QuizScope = "CLASS" | "COURSE";
-
-interface ChoiceDraft {
-  choiceText: string;
-  isCorrect: boolean;
-}
-
-interface QuestionDraft {
-  questionText: string;
-  explanation?: string;
-  choices: ChoiceDraft[];
-}
 
 function emptyQuestion(): QuestionDraft {
   return {
@@ -101,6 +92,7 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
   const [editingId, setEditingId] = useState<number | null>(sessionEditor?.quiz?.id ?? null);
   const [form, setForm] = useState(() => sessionEditor?.quiz ? quizDraft(sessionEditor.quiz) : emptyForm);
   const [formError, setFormError] = useState<string | null>(null);
+  const [importing, setImporting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingActionId, setPendingActionId] = useState<number | null>(null);
   const formFieldErrors = useFieldErrors();
@@ -154,6 +146,7 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
   }, [isSessionEditor, loadQuizzes]);
 
   function openCreateForm() {
+    setImporting(false);
     setEditingId(null);
     setForm(emptyForm);
     setFormError(null);
@@ -162,6 +155,7 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
   }
 
   function openEditForm(quiz: Quiz) {
+    setImporting(false);
     setEditingId(quiz.id);
     setForm(quizDraft(quiz));
     setFormError(null);
@@ -317,7 +311,14 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
     }
   }
 
-  const editor = (
+  const editor = importing ? (
+    <QuizQuickImport onCancel={() => setImporting(false)} onImport={questions => {
+      setForm(draft => ({ ...draft, questions: appendQuestions(draft.questions, questions) }));
+      formFieldErrors.clearAll();
+      setFormError(null);
+      setImporting(false);
+    }} />
+  ) : (
     <form className="admin-form" onSubmit={handleFormSubmit} noValidate>
       <FormErrors {...formFieldErrors} />
       <div className="admin-form-grid">
@@ -378,7 +379,12 @@ export function QuizCreatePage({ sessionEditor }: { sessionEditor?: SessionEdito
         </div>
       </div>
 
-      <div className="quiz-question-list">
+      <div className="quiz-import-actions">
+        <strong>Danh sách câu hỏi ({form.questions.length})</strong>
+        <button type="button" className="admin-btn admin-btn--neutral" disabled={isSubmitting}
+          onClick={() => setImporting(true)}>Nhập nhanh</button>
+      </div>
+      <div className="quiz-question-list" role="region" aria-label="Danh sách câu hỏi" tabIndex={0}>
         {form.questions.map((q, qIdx) => (
           <div className="quiz-question-card" key={qIdx}>
             <div className="quiz-question-card-header">
