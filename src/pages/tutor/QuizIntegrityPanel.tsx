@@ -29,7 +29,6 @@ export function QuizIntegrityPanel({ classId, quizId }: { classId: number; quizI
       <h2>Giám sát bài thi</h2>
       <button type="button" className="admin-btn admin-btn--neutral" onClick={() => setRefresh(v => v + 1)}>Làm mới</button>
     </div>
-    <p className="admin-hint">Cảnh báo chỉ là tín hiệu cần xem xét, không phải kết luận gian lận. Điểm và trạng thái nộp không bị thay đổi.</p>
     <label><input type="checkbox" checked={filter} onChange={e => setFilter(e.target.checked)} /> Chỉ học viên có cảnh báo</label>
     {failed && <p className="form-error" role="alert">Không tải được dữ liệu giám sát. Dữ liệu đang hiển thị có thể chưa cập nhật.</p>}
     {!rows && !failed && <LoadingIndicator />}
@@ -57,7 +56,6 @@ function IntegrityTimeline({ classId, quizId, attemptId, name, onClose }: { clas
     return () => { active = false; };
   }, [classId, quizId, attemptId]);
   return <Modal title={`Nhật ký cảnh báo: ${name}`} onClose={onClose}>
-    <p className="admin-hint">Thời điểm trên thiết bị do trình duyệt báo, có thể không chính xác. Thời điểm server nhận không phải lúc hành vi xảy ra.</p>
     {failed ? <p className="form-error" role="alert">Không tải được nhật ký. Vui lòng đóng và mở lại.</p> : !events ? <LoadingIndicator /> : !events.length ? <p>Chưa có cảnh báo được ghi nhận.</p> :
       <div className="admin-table-wrap"><DataTable className="admin-table" caption="Chi tiết các cảnh báo">
         <thead><tr><th scope="col">Hành vi</th><th scope="col">Thiết bị báo</th><th scope="col">Server nhận</th></tr></thead>

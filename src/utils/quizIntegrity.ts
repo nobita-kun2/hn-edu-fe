@@ -68,3 +68,13 @@ export function monitorQuizIntegrity(report: (type: IntegrityEventType, occurred
     win.removeEventListener("pagehide", pagehide);
   };
 }
+
+/** Best effort only: browser chrome and previously-open DevTools are outside page control. */
+export function isInspectShortcut(event: Pick<KeyboardEvent, "key" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">) {
+  const key = event.key.toLowerCase();
+  if (key === "f12") return true;
+  const inspectorKeys = ["i", "j", "c", "k", "e"];
+  if ((event.ctrlKey && event.shiftKey || event.metaKey && event.altKey) && inspectorKeys.includes(key)) return true;
+  // View page source on common Windows/Linux/macOS browsers.
+  return key === "u" && (event.ctrlKey && !event.shiftKey || event.metaKey && event.altKey);
+}
