@@ -1,3 +1,7 @@
+import { useFilteredTable } from "../../hooks/useFilteredTable";
+import { normalizeSearch } from "../../utils/search";
+import { TablePagination } from "../../components/common/TablePagination";
+import { AdminListFilters } from "../admin/AdminListFilters";
 import { RescheduleHistory } from "../../components/common/RescheduleHistory";
 import { DataTable } from "../../components/common/DataTable";
 import { FormErrors } from "../../components/common/FormErrors";
@@ -147,6 +151,14 @@ export function TutorClassSchedulePage() {
     }
   }
 
+  const schedulePage = useFilteredTable(schedules, { query: "" }, (s, { query }) => {
+    const fields = [
+      formatDate(s.sessionDate), formatTime(s.startTime), formatTime(s.endTime), s.note,
+      STATUS_LABEL[s.status], pendingRescheduleIds.has(s.id) ? "Chờ duyệt đổi lịch" : "",
+    ];
+    return normalizeSearch(fields.join(" ")).includes(normalizeSearch(query));
+  }, 5);
+
   if (isLoading) {
     return (
       <div className="admin-page">
@@ -261,8 +273,14 @@ export function TutorClassSchedulePage() {
 
       <section className="admin-card">
         <div className="admin-page-header"><h2>Lịch dạy ({schedules.length})</h2><RescheduleHistory classId={classId} /></div>
+        {schedules.length > 0 && (
+          <AdminListFilters label="Tìm theo ngày, giờ, ghi chú hoặc trạng thái" query={schedulePage.filters.query}
+            count={schedulePage.total} onQueryChange={query => schedulePage.change({ query })} onReset={schedulePage.reset} />
+        )}
         {schedules.length === 0 ? (
           <p className="admin-hint">Lớp học chưa có buổi dạy nào được xếp lịch.</p>
+        ) : schedulePage.total === 0 ? (
+          <p className="admin-hint">Không tìm thấy buổi dạy phù hợp.</p>
         ) : (
           <div className="admin-table-wrap">
             <DataTable className="admin-table" caption={<>Lịch dạy ({schedules.length})</>}>
@@ -276,7 +294,7 @@ export function TutorClassSchedulePage() {
                 </tr>
               </thead>
               <tbody>
-                {schedules.map((s) => (
+                {schedulePage.items.map((s) => (
                   <tr key={s.id}>
                     <td className="admin-table-cell--key"><Link to={`/tutor/sessions/${s.id}`}>{formatDate(s.sessionDate)}</Link></td>
                     <td className="num">
@@ -329,6 +347,7 @@ export function TutorClassSchedulePage() {
             </DataTable>
           </div>
         )}
+        {schedulePage.total > 0 && <TablePagination label="Phân trang lịch dạy" {...schedulePage.pagination} />}
       </section>
 
       <section className="admin-card">

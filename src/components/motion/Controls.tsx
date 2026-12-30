@@ -52,10 +52,7 @@ export function AnimatedToggle(props: ComponentProps<"input">) {
 
 export function ExpandableSearch(props: ComponentProps<"input">) {
   const [focused, setFocused] = useState(false);
-  const expanded = focused || !!props.value;
   return <span className="expand-search">
-    <motion.span aria-hidden className="search-surface" initial={false}
-      animate={{ scaleX: expanded ? 1 : 0.76 }} transition={smooth} />
     <motion.span aria-hidden className="search-accent" initial={false}
       animate={{ scaleX: focused ? 1 : 0, opacity: focused ? 1 : 0 }} transition={smooth} />
     <motion.svg aria-hidden width="17" height="17" viewBox="0 0 24 24" fill="none"

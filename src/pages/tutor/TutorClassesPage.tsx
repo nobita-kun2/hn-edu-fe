@@ -1,3 +1,4 @@
+import { useFilteredTable } from "../../hooks/useFilteredTable";
 import { ClassStatusBadge } from "../../components/common/ClassStatusBadge";
 import { DataTable } from "../../components/common/DataTable";
 import { DatePicker } from "../../components/common/DatePicker";
@@ -20,27 +21,6 @@ const classStatuses = [
   { value: "UPCOMING", label: "Chuẩn bị khai giảng" },
   { value: "CLOSED", label: "Đã đóng" },
 ];
-
-function useFilteredTable<T, F extends object>(rows: T[], initial: F, matches: (row: T, filters: F) => boolean) {
-  const [filters, setFilters] = useState(initial);
-  const [page, setPage] = useState(0);
-  const [size, setPageSize] = useState(10);
-  const filtered = rows.filter((row) => matches(row, filters));
-  const total = filtered.length;
-  function change(values: Partial<F>) {
-    setFilters((current) => ({ ...current, ...values }));
-    setPage(0);
-  }
-  function setSize(next: number) {
-    setPageSize(next);
-    setPage(0);
-  }
-  return {
-    filters, change, reset: () => change(initial), total,
-    items: filtered.slice(page * size, (page + 1) * size),
-    pagination: { total, totalPages: Math.ceil(total / size), page, size, setPage, setSize, loading: false },
-  };
-}
 
 export function TutorClassesPage() {
   const navigate = useNavigate();

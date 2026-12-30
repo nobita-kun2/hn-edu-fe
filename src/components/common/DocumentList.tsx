@@ -27,7 +27,8 @@ const FILE_TYPE_LABEL: Record<DocumentFileType, string> = {
   VIDEO_LINK: "Video",
 };
 
-function AudioPlayerItem({ id }: { id: number }) {
+function MediaPreview({ id, imageName }: { id: number; imageName?: string }) {
+  const isImage = imageName !== undefined;
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,16 +43,17 @@ function AudioPlayerItem({ id }: { id: number }) {
         setBlobUrl(url);
       })
       .catch(() => {
-        if (!cancelled) setError("Không tải được file âm thanh.");
+        if (!cancelled) setError(isImage ? "Không tải được ảnh." : "Không tải được file âm thanh.");
       });
     return () => {
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id]);
+  }, [id, isImage]);
 
   if (error) return <p className="form-error">{error}</p>;
-  if (!blobUrl) return <InlineSpinner label="Đang tải âm thanh..." />;
+  if (!blobUrl) return <InlineSpinner label={isImage ? "Đang tải ảnh…" : "Đang tải âm thanh..."} />;
+  if (isImage) return <img className="doc-image-preview" src={blobUrl} alt={imageName} onError={() => setError("Không hiển thị được ảnh.")} />;
   return <audio controls className="doc-audio-player" src={blobUrl} />;
 }
 
@@ -241,23 +243,8 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
                   </span>
                 </div>
 
-                {doc.fileType === "MP3" && <AudioPlayerItem id={doc.id} />}
-
-                {doc.fileType !== "VIDEO_LINK" && (
-                  <div className="admin-actions">
-                    {doc.fileType !== "MP3" && (
-                      <button type="button" className="admin-btn admin-btn--neutral"
-                        disabled={previewLoadingId !== null} onClick={() => openDocument(doc)}>
-                        Xem
-                      </button>
-                    )}
-                    <button type="button" className="admin-btn admin-btn--neutral"
-                      disabled={previewLoadingId !== null} onClick={() => openDocument(doc, true)}>
-                      Tải xuống
-                    </button>
-                    {previewLoadingId === doc.id && <InlineSpinner label="Đang tải..." />}
-                  </div>
-                )}
+                {doc.fileType === "IMAGE" && <MediaPreview id={doc.id} imageName={doc.fileName} />}
+                {doc.fileType === "MP3" && <MediaPreview id={doc.id} />}
 
                 {doc.fileType === "VIDEO_LINK" &&
                   (embedUrl ? (
@@ -270,16 +257,31 @@ export function DocumentList({ courseId, classId, scheduleId, canManage, initial
                     </a>
                   ))}
 
-                {canManage && (
+                {(doc.fileType !== "VIDEO_LINK" || canManage) && (
                   <div className="admin-actions">
-                    <button
-                      type="button"
-                      className="admin-btn admin-btn--danger"
-                      disabled={pendingDeleteId === doc.id}
-                      onClick={() => handleDelete(doc.id)}
-                    >
-                      Xoá
-                    </button>
+                    {doc.fileType !== "VIDEO_LINK" && <>
+                      {doc.fileType !== "MP3" && (
+                        <button type="button" className="admin-btn admin-btn--neutral"
+                          disabled={previewLoadingId !== null} onClick={() => openDocument(doc)}>
+                          Xem
+                        </button>
+                      )}
+                      <button type="button" className="admin-btn admin-btn--neutral"
+                        disabled={previewLoadingId !== null} onClick={() => openDocument(doc, true)}>
+                        Tải xuống
+                      </button>
+                      {previewLoadingId === doc.id && <InlineSpinner label="Đang tải..." />}
+                    </>}
+                    {canManage && (
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn--danger"
+                        disabled={pendingDeleteId === doc.id}
+                        onClick={() => handleDelete(doc.id)}
+                      >
+                        Xoá
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

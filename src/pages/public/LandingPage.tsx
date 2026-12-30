@@ -366,7 +366,7 @@ export function LandingPage() {
   const { errors: fieldErrors, setError: setFieldError, clearError: clearFieldError, clearAll: clearFieldErrors, fieldProps, errorId, fieldId, revision } =
     useFieldErrors();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [submittedContact, setSubmittedContact] = useState<{ phone: string; email: string } | null>(null);
 
   useEffect(() => {
     programService
@@ -439,7 +439,7 @@ export function LandingPage() {
         programId: programId ? Number(programId) : undefined,
         preferredTeacherId: enrollRole === "STUDENT" && preferredTeacherId ? Number(preferredTeacherId) : undefined,
       });
-      setSubmittedEmail(email);
+      setSubmittedContact({ phone: phone.trim(), email: email.trim() });
       setFullName("");
       setPhone("");
       setEmail("");
@@ -663,11 +663,11 @@ export function LandingPage() {
           </div>
         </section>
       </main>
-      {submittedEmail && (
-        <Modal title="Đã gửi yêu cầu!" onClose={() => setSubmittedEmail(null)} className="registration-success-dialog">
-          <p>Admin sẽ xét duyệt và gửi thông tin đăng nhập qua email <strong>{submittedEmail}</strong>.</p>
+      {submittedContact && (
+        <Modal title="Đã gửi yêu cầu!" onClose={() => setSubmittedContact(null)} className="registration-success-dialog">
+          <p>Chúng mình đã nhận được thông tin của bạn rồi nhé. Chúng mình sẽ liên hệ lại với bạn sớm nhất có thể qua số điện thoại <strong>{submittedContact.phone}</strong> hoặc qua email <strong>{submittedContact.email}</strong> nhé.</p>
           <button autoFocus ref={button => { button?.setAttribute("autofocus", ""); }} type="button"
-            className="btn btn-primary" onClick={() => setSubmittedEmail(null)}>Đã hiểu</button>
+            className="btn btn-primary" onClick={() => setSubmittedContact(null)}>Đã hiểu</button>
         </Modal>
       )}
       <footer>

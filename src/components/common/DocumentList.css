@@ -35,13 +35,16 @@
 
 .doc-list-items {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 12px;
 }
 
 .doc-item {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  align-items: start;
+  min-width: 0;
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--color-border);
@@ -50,9 +53,17 @@
 }
 
 .doc-item-header {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  display: contents;
+}
+
+.doc-item .admin-hint {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.doc-item > .admin-actions {
+  grid-row: 4;
+  align-self: end;
 }
 
 .doc-item-name {
@@ -64,6 +75,13 @@
 
 .doc-audio-player {
   width: 100%;
+}
+
+.doc-image-preview {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
 }
 
 .doc-video-embed {
